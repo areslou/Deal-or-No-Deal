@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deal or No Deal — OS Processes Edition</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Arial Black', Arial, sans-serif;
+    background: #0a0a2e;
+    color: #fff;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+
+  .screen { display: none; width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
+  .screen.active { display: flex; }
+
+/* ── TITLE SCREEN ── */
+  #title-screen {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #1a1a5e 0%, #0a0a2e 70%);
+    text-align: center;
+    gap: 24px;
+  }
+  #title-screen h1 {
+    font-size: 4rem;
+    color: #FFD700;
+    text-shadow: 0 0 40px rgba(255,215,0,0.6), 3px 3px 0 #8B6914;
+    letter-spacing: 4px;
+  }
+  #title-screen .sub {
+    font-size: 1.3rem;
+    color: #a0c4ff;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  #title-screen .tagline {
+    font-size: 1rem;
+    color: #7a9bc4;
+    font-family: Arial, sans-serif;
+    font-weight: normal;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #FFD700, #FFA500);
+    color: #0a0a2e;
+    border: none;
+    padding: 16px 48px;
+    font-size: 1.4rem;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    border-radius: 8px;
+    cursor: pointer;
+    text-transform: uppercase;
+    box-shadow: 0 6px 20px rgba(255,165,0,0.5);
+    transition: transform 0.1s, box-shadow 0.1s;
+    letter-spacing: 2px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(255,165,0,0.6); }
+  .btn-primary:active { transform: translateY(1px); }
+
+  /* ── BOARD SCREEN ── */
+  #board-screen {
+    flex-direction: column;
+    background: linear-gradient(180deg, #05051a 0%, #0d1044 100%);
+  }
+  .board-header {
+    background: linear-gradient(90deg, #1a1a6e, #2a2a9e, #1a1a6e);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 3px solid #FFD700;
+    flex-shrink: 0;
+  }
+  .board-title {
+    font-size: 1.5rem;
+    color: #FFD700;
+    letter-spacing: 3px;
+    text-shadow: 0 0 15px rgba(255,215,0,0.4);
+  }
+  .score-area {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .team-score {
+    background: rgba(255,255,255,0.1);
+    border: 2px solid #FFD700;
+    border-radius: 8px;
+    padding: 6px 14px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #FFD700;
+    min-width: 80px;
+  }
+  .team-score .pts { font-size: 1.3rem; font-weight: 900; color: #fff; }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    padding: 8px 0 4px;
+    font-size: 0.75rem;
+    color: #aaa;
+    font-family: Arial, sans-serif;
+    flex-shrink: 0;
+  }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 14px; height: 14px; border-radius: 3px; }
+  .leg-available { background: linear-gradient(135deg, #2a5cbf, #1a3a8a); border: 2px solid #4a7cdf; }
+  .leg-correct { background: #1a5c1a; border: 2px solid #2a8c2a; }
+  .leg-wrong { background: #5c1a1a; border: 2px solid #8c2a2a; }
+
+  .board-grid-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 20px;
+    overflow: hidden;
+  }
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 1100px;
+  }
+  .case-btn {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    font-size: 1.1rem;
+    transition: transform 0.12s, box-shadow 0.12s;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 2px solid transparent;
+  }
+  .case-btn.available {
+    background: linear-gradient(135deg, #2a5cbf, #1a3a8a);
+    border-color: #4a7cdf;
+    color: #FFD700;
+    box-shadow: 0 4px 12px rgba(74,124,223,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+  .case-btn.available:hover {
+    transform: scale(1.08);
+    box-shadow: 0 8px 24px rgba(74,124,223,0.7);
+    border-color: #FFD700;
+    z-index: 2;
+  }
+  .case-btn.correct {
+    background: linear-gradient(135deg, #1a5c1a, #0e3d0e);
+    border-color: #2a8c2a;
+    color: rgba(255,255,255,0.4);
+    cursor: default;
+    opacity: 0.7;
+  }
+  .case-btn.wrong {
+    background: linear-gradient(135deg, #5c1a1a, #3d0e0e);
+    border-color: #8c2a2a;
+    color: rgba(255,255,255,0.4);
+    cursor: default;
+    opacity: 0.7;
+  }
+  .case-btn .case-num { font-size: 1.3em; line-height: 1; }
+  .case-btn .case-pts { font-size: 0.6em; color: rgba(255,215,0,0.7); font-family: Arial, sans-serif; }
+  .case-btn.correct .case-pts, .case-btn.wrong .case-pts { color: rgba(255,255,255,0.3); }
+  .case-btn .case-result { font-size: 0.9em; }
+
+  .board-footer {
+    padding: 8px 20px;
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-shrink: 0;
+    border-top: 2px solid rgba(255,215,0,0.2);
+  }
+  .btn-sm {
+    background: rgba(255,255,255,0.08);
+    color: #aaa;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 8px 20px;
+    font-size: 0.8rem;
+    font-family: Arial, sans-serif;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .btn-sm:hover { background: rgba(255,255,255,0.15); color: #fff; }
+  .btn-sm.danger { border-color: #8c2a2a; color: #e07070; }
+  .btn-sm.danger:hover { background: rgba(140,42,42,0.3); }
+
+  /* ── QUESTION SCREEN ── */
+  #question-screen {
+    flex-direction: row;
+    background: linear-gradient(135deg, #0d1044 0%, #05051a 100%);
+  }
+  .q-left {
+    width: 300px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    border-right: 2px solid rgba(255,215,0,0.3);
+  }
+  .briefcase-icon {
+    font-size: 7rem;
+    filter: drop-shadow(0 0 20px rgba(255,215,0,0.5));
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  .case-number-badge {
+    background: linear-gradient(135deg, #FFD700, #FFA500);
+    color: #0a0a2e;
+    font-size: 2.5rem;
+    font-weight: 900;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(255,215,0,0.5);
+  }
+  .pts-badge {
+    background: rgba(255,215,0,0.15);
+    border: 2px solid #FFD700;
+    color: #FFD700;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+  .hint-box {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.75rem;
+    color: #8ab4f8;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    line-height: 1.4;
+    width: 100%;
+  }
+  .hint-box strong { color: #aac8ff; display: block; margin-bottom: 4px; }
+
+  .q-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 32px 40px;
+    gap: 20px;
+  }
+  .q-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid rgba(255,215,0,0.3);
+    padding-bottom: 16px;
+  }
+  .q-header .topic-tag {
+    background: rgba(74,124,223,0.3);
+    border: 1px solid #4a7cdf;
+    color: #a0c4ff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-family: Arial, sans-serif;
+  }
+  .q-header h2 { font-size: 1.3rem; color: #FFD700; }
+
+  .question-text {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    background: rgba(0,0,0,0.3);
+    border: 2px solid rgba(74,124,223,0.4);
+    border-radius: 12px;
+    padding: 28px 32px;
+    font-size: 1.4rem;
+    line-height: 1.6;
+    color: #e8f0ff;
+    font-family: Arial, sans-serif;
+    font-weight: normal;
+  }
+
+  .timer-bar {
+    height: 8px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .timer-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60);
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    border-radius: 4px;
+    transition: width 1s linear, background-position 1s linear;
+  }
+  .timer-label {
+    text-align: center;
+    font-size: 1rem;
+    color: #aaa;
+    font-family: Arial, sans-serif;
+  }
+  .timer-label span { color: #FFD700; font-weight: bold; font-size: 1.4rem; }
+
+  .q-actions { display: flex; gap: 16px; }
+  .btn-reveal {
+    flex: 1;
+    background: linear-gradient(135deg, #27ae60, #1e8449);
+    color: #fff;
+    border: none;
+    padding: 16px;
+    font-size: 1.1rem;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(39,174,96,0.4);
+    transition: transform 0.1s;
+    letter-spacing: 1px;
+  }
+  .btn-reveal:hover { transform: translateY(-2px); }
+  .btn-back-q {
+    background: rgba(255,255,255,0.08);
+    color: #aaa;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 16px 24px;
+    font-size: 0.9rem;
+    font-family: Arial, sans-serif;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-back-q:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+
+  #answer-screen {
+    flex-direction: row;
+    background: linear-gradient(135deg, #05051a 0%, #0d1044 100%);
+  }
+  .a-left {
+    width: 300px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    border-right: 2px solid rgba(255,215,0,0.3);
+  }
+  .a-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 32px 40px;
+    gap: 20px;
+  }
+  .a-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.5rem;
+    color: #27ae60;
+    font-weight: 900;
+    border-bottom: 2px solid rgba(39,174,96,0.3);
+    padding-bottom: 16px;
+  }
+  .answer-box {
+    flex: 1;
+    background: rgba(0,0,0,0.4);
+    border: 2px solid rgba(39,174,96,0.4);
+    border-radius: 12px;
+    padding: 28px 32px;
+    font-size: 1.15rem;
+    line-height: 1.7;
+    color: #d4edda;
+    font-family: Arial, sans-serif;
+    font-weight: normal;
+    display: flex;
+    align-items: center;
+  }
+  .verdict-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .btn-deal {
+    background: linear-gradient(135deg, #27ae60, #1e8449);
+    color: #fff;
+    border: none;
+    padding: 20px;
+    font-size: 1.3rem;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(39,174,96,0.5);
+    transition: transform 0.1s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-deal:hover { transform: scale(1.03); }
+  .btn-deal small { font-size: 0.65rem; font-family: Arial, sans-serif; font-weight: normal; opacity: 0.8; }
+  .btn-nodeal {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    color: #fff;
+    border: none;
+    padding: 20px;
+    font-size: 1.3rem;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(231,76,60,0.5);
+    transition: transform 0.1s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-nodeal:hover { transform: scale(1.03); }
+  .btn-nodeal small { font-size: 0.65rem; font-family: Arial, sans-serif; font-weight: normal; opacity: 0.8; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; top:0; left:0; right:0; bottom:0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: linear-gradient(135deg, #1a1a5e, #0d0d3a);
+    border: 2px solid #FFD700;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+  }
+  .modal h3 { font-size: 1.5rem; color: #FFD700; margin-bottom: 12px; }
+  .modal p { font-family: Arial, sans-serif; color: #ccc; margin-bottom: 24px; line-height: 1.5; }
+  .modal-btns { display: flex; gap: 12px; justify-content: center; }
+  .modal-cancel {
+    background: rgba(255,255,255,0.08);
+    color: #aaa;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 10px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: Arial, sans-serif;
+  }
+  .modal-confirm {
+    background: #e74c3c;
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #FFD700;
+    color: #0a0a2e;
+    padding: 12px 28px;
+    border-radius: 30px;
+    font-weight: 900;
+    font-size: 1rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    transition: transform 0.3s ease;
+    z-index: 200;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── SCORE EDITOR ── */
+  .score-edit-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .score-edit-area input {
+    width: 60px;
+    text-align: center;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,215,0,0.4);
+    color: #FFD700;
+    font-size: 1rem;
+    padding: 4px;
+    border-radius: 4px;
+    font-family: 'Arial Black', Arial, sans-serif;
+  }
+  .score-btn {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,215,0,0.4);
+    background: rgba(255,215,0,0.1);
+    color: #FFD700;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold;
+  }
+  .score-btn:hover { background: rgba(255,215,0,0.3); }
+</style>
+</head>
+<body>
+
+
+<div id="title-screen" class="screen active">
+  <h1>💼 DEAL OR NO DEAL</h1>
+  <div class="sub">OS PROCESSES EDITION</div>
+  <div class="tagline">26 Briefcases · 26 Concepts · One Winning Team</div>
+  <button class="btn-primary" onclick="showBoard()">▶ START GAME</button>
+</div>
+
+
+<div id="board-screen" class="screen">
+  <div class="board-header">
+    <div class="board-title">📋 THE BOARD — PICK YOUR CASE</div>
+    <div class="score-area" id="score-area"></div>
+  </div>
+  <div class="legend">
+    <span><span class="leg-dot leg-available"></span> Available</span>
+    <span><span class="leg-dot leg-correct"></span> ✔ Correct (DEAL)</span>
+    <span><span class="leg-dot leg-wrong"></span> ✘ Wrong (NO DEAL)</span>
+  </div>
+  <div class="board-grid-wrap">
+    <div class="board-grid" id="board-grid"></div>
+  </div>
+  <div class="board-footer">
+    <button class="btn-sm" onclick="openScoreModal()">✏️ Edit Teams / Scores</button>
+    <button class="btn-sm danger" onclick="openResetModal()">🔄 Reset Game</button>
+  </div>
+</div>
+
+
+<div id="question-screen" class="screen">
+  <div class="q-left">
+    <div class="briefcase-icon">💼</div>
+    <div class="case-number-badge" id="q-num">1</div>
+    <div class="pts-badge" id="q-pts">1 pt</div>
+    <div class="hint-box">
+      <strong>💡 HINT</strong>
+      <span id="q-hint"></span>
+    </div>
+  </div>
+  <div class="q-right">
+    <div class="q-header">
+      <h2>CASE #<span id="q-num2">1</span> — QUESTION</h2>
+      <span class="topic-tag" id="q-topic">Topic</span>
+    </div>
+    <div class="question-text" id="q-text"></div>
+    <div class="timer-label">⏱ <span id="timer-num">30</span> seconds</div>
+    <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+    <div class="q-actions">
+      <button class="btn-back-q" onclick="goBack()">← Back to Board</button>
+      <button class="btn-reveal" onclick="showAnswer()">✅ Reveal Answer</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="answer-screen" class="screen">
+  <div class="a-left">
+    <div class="briefcase-icon">💼</div>
+    <div class="case-number-badge" id="a-num">1</div>
+    <div class="pts-badge" id="a-pts">1 pt</div>
+  </div>
+  <div class="a-right">
+    <div class="a-header">✅ ANSWER REVEALED — Case #<span id="a-num2">1</span></div>
+    <div class="answer-box" id="a-text"></div>
+    <div class="verdict-row">
+      <button class="btn-deal" onclick="markResult('correct')">
+        ✅ DEAL!
+        <small>Correct — add points</small>
+      </button>
+      <button class="btn-nodeal" onclick="markResult('wrong')">
+        ❌ NO DEAL!
+        <small>Wrong — case eliminated</small>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="reset-modal">
+  <div class="modal">
+    <h3>🔄 Reset Game?</h3>
+    <p>This will clear all answered cases and reset all scores. Teams and names will be kept.</p>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal('reset-modal')">Cancel</button>
+      <button class="modal-confirm" onclick="resetGame()">Yes, Reset</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="score-modal">
+  <div class="modal">
+    <h3>✏️ Teams & Scores</h3>
+    <div id="team-editor" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal('score-modal')">Done</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CASES = [
+  {num:1,topic:"Process Concept",pts:1,question:"A process is a program in ___. It must execute in ______ fashion.",hint:"Think: what makes a program 'alive'?",answer:"A program in EXECUTION. It must execute in SEQUENTIAL fashion — no parallel execution of a single process's instructions."},
+  {num:2,topic:"Process Memory Layout",pts:2,question:"Name the 4 key memory sections of a process in order from lowest to highest address.",hint:"Bottom to top: T-D-H-S",answer:"Text (code) → Data (global variables) → Heap (dynamic memory) → Stack (temporary data: function params, return addresses, local variables)."},
+  {num:3,topic:"Program vs Process",pts:1,question:"What is the key difference between a PROGRAM and a PROCESS?",hint:"One sits still, one runs.",answer:"A program is a PASSIVE entity stored on disk (executable file). A process is ACTIVE — the program becomes a process when it is loaded into memory."},
+  {num:4,topic:"Process States",pts:3,question:"Name ALL 5 process states and briefly describe what each means.",hint:"N-R-R-W-T",answer:"New (being created), Ready (waiting for CPU assignment), Running (instructions executing), Waiting (waiting for an event like I/O), Terminated (finished execution)."},
+  {num:5,topic:"Process States",pts:1,question:"A process moves to the WAITING state when what happens?",hint:"Something external has to finish first.",answer:"The process is waiting for some event to occur — for example, an I/O operation to complete."},
+  {num:6,topic:"PCB",pts:2,question:"What does PCB stand for, and what is its other name?",hint:"It's the process's ID card.",answer:"Process Control Block — also called the Task Control Block. It stores all info associated with each process."},
+  {num:7,topic:"PCB",pts:5,question:"List FIVE pieces of information stored in a Process Control Block (PCB).",hint:"Think about everything the OS needs to pause and resume a process.",answer:"Any 5 of: Process state, Program counter, CPU registers, CPU scheduling info (priorities/queue pointers), Memory-management info, Accounting info (CPU time, elapsed time), I/O status info (devices allocated, open files list)."},
+  {num:8,topic:"Threads",pts:1,question:"What is a THREAD in the context of a process?",hint:"One process, multiple paths of execution.",answer:"A thread is a unit of execution within a process. Having multiple threads means multiple program counters per process — multiple locations executing at once."},
+  {num:9,topic:"Process Scheduling",pts:3,question:"What is the goal of process scheduling, and what are the two types of scheduling queues?",hint:"Keep the CPU busy — use two queues.",answer:"Goal: maximize CPU utilization by quickly switching processes onto the CPU core. Queues: Ready queue (processes in main memory, ready to run) and Wait queues (processes waiting for an event like I/O)."},
+  {num:10,topic:"Context Switch",pts:2,question:"What is a context switch, and why is context-switch time considered 'overhead'?",hint:"Saving your game before handing the controller to someone else.",answer:"A context switch occurs when the CPU switches from one process to another — the OS saves the old process state into its PCB and loads the saved state of the new process. It's overhead because the system does NO useful work during the switch."},
+  {num:11,topic:"Process Creation",pts:1,question:"In UNIX, which system call creates a new (child) process?",hint:"It splits in two.",answer:"The fork() system call. It creates a new child process. The child is a duplicate of the parent's address space."},
+  {num:12,topic:"Process Creation",pts:5,question:"Explain the full fork→exec→wait→exit sequence in UNIX process creation.",hint:"Four system calls, two processes, one lifecycle.",answer:"fork() creates a child process (duplicate of parent). exec() is called by the child to replace its memory space with a new program. The parent calls wait() to pause until the child terminates. The child calls exit() when done, returning status data to the parent."},
+  {num:13,topic:"Process Tree",pts:2,question:"In Linux, every process is identified by a unique number. What is this called? What is the PID of systemd?",hint:"Think: what's at the top of the Linux process family tree?",answer:"It's called the process identifier (PID). In Linux, systemd (the root of the process tree) has PID = 1."},
+  {num:14,topic:"Process Termination",pts:3,question:"What is cascading termination? Who initiates it?",hint:"When the parent dies, so does the whole family — by OS order.",answer:"Cascading termination: when a parent process terminates, all its children, grandchildren, etc. are also terminated. It is initiated by the OPERATING SYSTEM."},
+  {num:15,topic:"Process Termination",pts:1,question:"What is a ZOMBIE process?",hint:"Dead but still on the list.",answer:"A zombie process is a child process that has finished executing but whose parent never called wait() — so the OS still has to keep the process entry around."},
+  {num:16,topic:"Process Termination",pts:5,question:"Distinguish between a ZOMBIE and an ORPHAN process.",hint:"One is dead but uncollected; the other is alive but parentless.",answer:"Zombie: child has terminated but parent hasn't called wait() — the child's PCB still lingers. Orphan: the parent terminated without invoking wait(), leaving the child running with no parent."},
+  {num:17,topic:"Mobile OS",pts:1,question:"In early versions of iOS, how many processes could run in the foreground?",hint:"One at a time in the spotlight.",answer:"Only ONE foreground process — controlled via the user interface. Background processes existed but with significant limits."},
+  {num:18,topic:"Mobile OS",pts:2,question:"In Android, what is a SERVICE and why is it useful for background processing?",hint:"Background worker with no face.",answer:"A service is a component that performs background tasks for an Android process. It can keep running even if the background process is suspended, has no user interface, and uses minimal memory."},
+  {num:19,topic:"Android Process Hierarchy",pts:3,question:"List Android's 5 process importance levels from MOST to LEAST important.",hint:"Foreground first, empty last.",answer:"1. Foreground process  2. Visible process  3. Service process  4. Background process  5. Empty process. Android terminates least-important processes first when reclaiming memory."},
+  {num:20,topic:"IPC",pts:1,question:"What does IPC stand for, and what are the two models of IPC?",hint:"Two processes talking — two ways to do it.",answer:"IPC = Interprocess Communication. Two models: Shared Memory and Message Passing."},
+  {num:21,topic:"IPC",pts:2,question:"Give FOUR reasons why cooperating processes are useful.",hint:"ISCM — four benefits of cooperation.",answer:"Information sharing, Computation speedup, Modularity, and Convenience."},
+  {num:22,topic:"IPC Models",pts:5,question:"Compare shared memory vs. message passing IPC. When is each preferred?",hint:"One shares space, the other sends letters through the kernel.",answer:"Shared memory: processes map a region of memory they both access — faster (no kernel involvement after setup), good for large data. Message passing: processes exchange messages via a kernel queue — safer (no shared data conflicts), better for smaller data or distributed systems."},
+  {num:23,topic:"Chrome Architecture",pts:1,question:"Why did Google Chrome move to a multiprocess architecture?",hint:"One bad tab shouldn't ruin your whole session.",answer:"Because single-process browsers crash entirely if one website causes trouble. With multiprocess design, one tab crashing doesn't bring down the whole browser."},
+  {num:24,topic:"Chrome Architecture",pts:3,question:"Name Chrome's 3 process types and what each does.",hint:"Browser + Renderer + Plug-in = 3 types.",answer:"Browser process: manages UI, disk, and network I/O. Renderer process: renders web pages (HTML/JS) — one per website, runs in a sandbox. Plug-in process: one per plug-in type."},
+  {num:25,topic:"Process in Memory",pts:2,question:"What is stored on the HEAP vs the STACK of a process?",hint:"Heap = dynamic/runtime. Stack = function calls.",answer:"Heap: memory dynamically allocated at runtime (e.g., malloc in C). Stack: temporary data — function parameters, return addresses, and local variables."},
+  {num:26,topic:"Master Round",pts:5,question:"TRUE or FALSE — and explain: 'One program can only create one process at a time.'",hint:"Think about a computer lab where 30 students open the same app.",answer:"FALSE. One program can be SEVERAL processes simultaneously. For example, multiple users each executing the same program (e.g., a text editor) each have their own separate process instances."}
+];
+
+
+let state = {
+  caseResults: {}, // num -> 'correct' | 'wrong'
+  teams: ['Team A', 'Team B', 'Team C'],
+  scores: [0, 0, 0],
+  currentCase: null
+};
+
+let timerInterval = null;
+let timerSec = 30;
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('dond_state');
+    if (s) state = JSON.parse(s);
+  } catch(e) {}
+}
+
+function saveState() {
+  try { localStorage.setItem('dond_state', JSON.stringify(state)); } catch(e) {}
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showBoard() {
+  clearTimer();
+  renderBoard();
+  renderScores();
+  showScreen('board-screen');
+}
+
+function renderBoard() {
+  const grid = document.getElementById('board-grid');
+  grid.innerHTML = '';
+  CASES.forEach(c => {
+    const result = state.caseResults[c.num];
+    const btn = document.createElement('button');
+    btn.className = 'case-btn ' + (result || 'available');
+    const ptsLabel = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
+    if (result === 'correct') {
+      btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-result">✔</span>`;
+      btn.title = `Case ${c.num} — Correct! (+${c.pts}pt)`;
+      btn.disabled = true;
+    } else if (result === 'wrong') {
+      btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-result">✘</span>`;
+      btn.title = `Case ${c.num} — No Deal`;
+      btn.disabled = true;
+    } else {
+      btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-pts">${ptsLabel}</span>`;
+      btn.title = `Case ${c.num} — ${ptsLabel}`;
+      btn.onclick = () => openCase(c.num);
+    }
+    grid.appendChild(btn);
+  });
+}
+
+function renderScores() {
+  const area = document.getElementById('score-area');
+  area.innerHTML = '';
+  state.teams.forEach((name, i) => {
+    const div = document.createElement('div');
+    div.className = 'team-score';
+    div.innerHTML = `<div>${name}</div><div class="pts">${state.scores[i]} pts</div>`;
+    area.appendChild(div);
+  });
+}
+
+function openCase(num) {
+  const c = CASES.find(x => x.num === num);
+  state.currentCase = num;
+  saveState();
+
+  document.getElementById('q-num').textContent = num;
+  document.getElementById('q-num2').textContent = num;
+  document.getElementById('q-pts').textContent = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
+  document.getElementById('q-topic').textContent = c.topic;
+  document.getElementById('q-text').textContent = '❓  ' + c.question;
+  document.getElementById('q-hint').textContent = c.hint;
+
+  startTimer();
+  showScreen('question-screen');
+}
+
+function startTimer() {
+  clearTimer();
+  timerSec = 30;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    timerSec--;
+    updateTimerDisplay();
+    if (timerSec <= 0) clearTimer();
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  document.getElementById('timer-num').textContent = timerSec;
+  const pct = (timerSec / 30) * 100;
+  document.getElementById('timer-fill').style.width = pct + '%';
+  // color shift
+  const pos = 100 - pct;
+  document.getElementById('timer-fill').style.backgroundPosition = pos + '% 0';
+}
+
+function clearTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function showAnswer() {
+  clearTimer();
+  const num = state.currentCase;
+  const c = CASES.find(x => x.num === num);
+
+  document.getElementById('a-num').textContent = num;
+  document.getElementById('a-num2').textContent = num;
+  document.getElementById('a-pts').textContent = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
+  document.getElementById('a-text').textContent = '✔  ' + c.answer;
+
+  showScreen('answer-screen');
+}
+
+function markResult(result) {
+  const num = state.currentCase;
+  const c = CASES.find(x => x.num === num);
+  state.caseResults[num] = result;
+
+  if (result === 'correct') {
+    // No automatic score assignment — host picks team
+    showToast(`✅ DEAL! Case ${num} marked correct (+${c.pts}pt available)`);
+  } else {
+    showToast(`❌ NO DEAL! Case ${num} eliminated`);
+  }
+
+  saveState();
+  showBoard();
+}
+
+function goBack() {
+  clearTimer();
+  showBoard();
+}
+
+
+function openScoreModal() {
+  const editor = document.getElementById('team-editor');
+  editor.innerHTML = '';
+  state.teams.forEach((name, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;';
+    row.innerHTML = `
+      <input type="text" value="${name}" style="flex:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,215,0,0.3);color:#fff;padding:8px 12px;border-radius:6px;font-family:Arial,sans-serif;font-size:0.9rem;" oninput="state.teams[${i}]=this.value;saveState();renderScores();" />
+      <div class="score-edit-area">
+        <button class="score-btn" onclick="adjustScore(${i},-1)">−</button>
+        <input type="number" id="score-input-${i}" value="${state.scores[i]}" style="width:55px;text-align:center;background:rgba(255,255,255,0.1);border:1px solid rgba(255,215,0,0.4);color:#FFD700;font-size:1rem;padding:4px;border-radius:4px;" oninput="state.scores[${i}]=parseInt(this.value)||0;saveState();renderScores();" />
+        <button class="score-btn" onclick="adjustScore(${i},1)">+</button>
+      </div>
+    `;
+    editor.appendChild(row);
+  });
+  document.getElementById('score-modal').classList.add('open');
+}
+
+function adjustScore(teamIdx, delta) {
+  state.scores[teamIdx] = Math.max(0, state.scores[teamIdx] + delta);
+  document.getElementById(`score-input-${teamIdx}`).value = state.scores[teamIdx];
+  saveState();
+  renderScores();
+}
+
+function openResetModal() {
+  document.getElementById('reset-modal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function resetGame() {
+  state.caseResults = {};
+  state.scores = state.scores.map(() => 0);
+  state.currentCase = null;
+  saveState();
+  closeModal('reset-modal');
+  renderBoard();
+  renderScores();
+  showToast('Game reset!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// INIT
+loadState();
+renderBoard();
+renderScores();
+</script>
+</body>
+</html>
