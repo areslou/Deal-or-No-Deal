@@ -4,579 +4,327 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Deal or No Deal — OS Processes Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: 'Arial Black', Arial, sans-serif;
-    background: #0a0a2e;
-    color: #fff;
-    min-height: 100vh;
-    overflow: hidden;
+  :root {
+    --gold: #FFD700;
+    --gold-dark: #b8960c;
+    --gold-glow: rgba(255,215,0,0.35);
+    --blue-deep: #0a0a2e;
+    --blue-mid: #0d1044;
+    --green: #27ae60;
+    --green-dark: #1e8449;
+    --green-glow: rgba(39,174,96,0.4);
+    --red: #e74c3c;
+    --red-dark: #c0392b;
+    --red-glow: rgba(231,76,60,0.4);
+    --orange: #e67e22;
+    --orange-dark: #ca6f1e;
+    --orange-glow: rgba(230,126,34,0.4);
+    --text-bright: #f0f4ff;
+    --text-muted: #8ab4d8;
   }
-
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Barlow', sans-serif; background: var(--blue-deep); color: var(--text-bright); min-height: 100vh; overflow: hidden; }
 
   .screen { display: none; width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
   .screen.active { display: flex; }
 
-/* ── TITLE SCREEN ── */
+  /* ── TITLE ── */
   #title-screen {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(ellipse at center, #1a1a5e 0%, #0a0a2e 70%);
-    text-align: center;
-    gap: 24px;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 40%, #1a1a6e 0%, #0a0a2e 65%);
+    text-align: center; gap: 20px; position: relative; overflow: hidden;
   }
-  #title-screen h1 {
-    font-size: 4rem;
-    color: #FFD700;
-    text-shadow: 0 0 40px rgba(255,215,0,0.6), 3px 3px 0 #8B6914;
-    letter-spacing: 4px;
+  #title-screen::before {
+    content: ''; position: absolute; width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,215,0,0.06) 0%, transparent 70%);
+    border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    animation: bgpulse 4s ease-in-out infinite;
+    pointer-events: none;
   }
-  #title-screen .sub {
-    font-size: 1.3rem;
-    color: #a0c4ff;
-    font-weight: bold;
-    letter-spacing: 2px;
-  }
-  #title-screen .tagline {
-    font-size: 1rem;
-    color: #7a9bc4;
-    font-family: Arial, sans-serif;
-    font-weight: normal;
-  }
-  .btn-primary {
-    background: linear-gradient(135deg, #FFD700, #FFA500);
-    color: #0a0a2e;
-    border: none;
-    padding: 16px 48px;
-    font-size: 1.4rem;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-    border-radius: 8px;
-    cursor: pointer;
-    text-transform: uppercase;
-    box-shadow: 0 6px 20px rgba(255,165,0,0.5);
-    transition: transform 0.1s, box-shadow 0.1s;
-    letter-spacing: 2px;
-  }
-  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(255,165,0,0.6); }
-  .btn-primary:active { transform: translateY(1px); }
+  @keyframes bgpulse { 0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.5} 50%{transform:translate(-50%,-50%) scale(1.2);opacity:1} }
+  #title-screen h1 { font-family:'Bebas Neue',sans-serif; font-size:6rem; color:var(--gold); text-shadow:0 0 60px var(--gold-glow),0 4px 0 var(--gold-dark); letter-spacing:6px; line-height:1; }
+  #title-screen .sub { font-family:'Barlow Condensed',sans-serif; font-size:1.4rem; font-weight:700; color:var(--text-muted); letter-spacing:6px; text-transform:uppercase; }
+  #title-screen .tagline { font-size:.9rem; color:rgba(138,180,216,.6); letter-spacing:2px; }
 
-  /* ── BOARD SCREEN ── */
-  #board-screen {
-    flex-direction: column;
-    background: linear-gradient(180deg, #05051a 0%, #0d1044 100%);
+  /* ── SETUP ── */
+  #setup-screen {
+    flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center,#1a1a5e 0%,#0a0a2e 70%); gap: 20px; padding: 32px;
   }
-  .board-header {
-    background: linear-gradient(90deg, #1a1a6e, #2a2a9e, #1a1a6e);
-    padding: 12px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 3px solid #FFD700;
-    flex-shrink: 0;
-  }
-  .board-title {
-    font-size: 1.5rem;
-    color: #FFD700;
-    letter-spacing: 3px;
-    text-shadow: 0 0 15px rgba(255,215,0,0.4);
-  }
-  .score-area {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-  }
-  .team-score {
-    background: rgba(255,255,255,0.1);
-    border: 2px solid #FFD700;
-    border-radius: 8px;
-    padding: 6px 14px;
-    text-align: center;
-    font-size: 0.75rem;
-    color: #FFD700;
-    min-width: 80px;
-  }
-  .team-score .pts { font-size: 1.3rem; font-weight: 900; color: #fff; }
+  #setup-screen h2 { font-family:'Bebas Neue',sans-serif; font-size:2.6rem; color:var(--gold); letter-spacing:4px; }
+  .setup-card { background:rgba(255,255,255,.04); border:1px solid rgba(255,215,0,.2); border-radius:12px; padding:28px 36px; width:100%; max-width:560px; display:flex; flex-direction:column; gap:16px; }
+  .setup-card label { font-family:'Barlow Condensed',sans-serif; font-size:.85rem; letter-spacing:3px; color:var(--gold); text-transform:uppercase; display:block; margin-bottom:4px; }
+  .team-input-row { display:flex; align-items:center; gap:10px; }
+  .team-color-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .setup-input { flex:1; background:rgba(255,255,255,.07); border:1px solid rgba(255,215,0,.25); color:#fff; padding:10px 14px; border-radius:6px; font-family:'Barlow',sans-serif; font-size:1rem; outline:none; transition:border-color .2s; }
+  .setup-input:focus { border-color:var(--gold); }
+  .team-count-row { display:flex; align-items:center; gap:12px; }
+  .count-btn { width:32px; height:32px; border-radius:50%; border:1px solid rgba(255,215,0,.4); background:rgba(255,215,0,.1); color:var(--gold); font-size:1.1rem; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s; }
+  .count-btn:hover { background:rgba(255,215,0,.25); }
+  .count-display { font-family:'Bebas Neue',sans-serif; font-size:1.6rem; color:#fff; min-width:30px; text-align:center; }
 
-  .legend {
-    display: flex;
-    justify-content: center;
-    gap: 24px;
-    padding: 8px 0 4px;
-    font-size: 0.75rem;
-    color: #aaa;
-    font-family: Arial, sans-serif;
-    flex-shrink: 0;
-  }
-  .legend span { display: flex; align-items: center; gap: 6px; }
-  .leg-dot { width: 14px; height: 14px; border-radius: 3px; }
-  .leg-available { background: linear-gradient(135deg, #2a5cbf, #1a3a8a); border: 2px solid #4a7cdf; }
-  .leg-correct { background: #1a5c1a; border: 2px solid #2a8c2a; }
-  .leg-wrong { background: #5c1a1a; border: 2px solid #8c2a2a; }
+  /* ── SHARED BTNS ── */
+  .btn-primary { font-family:'Bebas Neue',sans-serif; background:linear-gradient(135deg,var(--gold),#FFA500); color:var(--blue-deep); border:none; padding:14px 56px; font-size:1.8rem; border-radius:6px; cursor:pointer; letter-spacing:4px; box-shadow:0 8px 32px var(--gold-glow); transition:transform .15s,box-shadow .15s; }
+  .btn-primary:hover { transform:translateY(-3px); box-shadow:0 14px 40px var(--gold-glow); }
+  .btn-primary:active { transform:translateY(1px); }
+  .btn-sm { background:rgba(255,255,255,.06); color:#888; border:1px solid rgba(255,255,255,.15); padding:7px 18px; font-size:.78rem; font-family:'Barlow',sans-serif; border-radius:5px; cursor:pointer; transition:background .2s,color .2s; }
+  .btn-sm:hover { background:rgba(255,255,255,.13); color:#fff; }
+  .btn-sm.danger { border-color:#8c2a2a; color:#e07070; }
+  .btn-sm.danger:hover { background:rgba(140,42,42,.25); }
 
-  .board-grid-wrap {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 20px;
-    overflow: hidden;
-  }
-  .board-grid {
-    display: grid;
-    grid-template-columns: repeat(13, 1fr);
-    gap: 8px;
-    width: 100%;
-    max-width: 1100px;
-  }
-  .case-btn {
-    aspect-ratio: 1;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-    font-size: 1.1rem;
-    transition: transform 0.12s, box-shadow 0.12s;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    border: 2px solid transparent;
-  }
-  .case-btn.available {
-    background: linear-gradient(135deg, #2a5cbf, #1a3a8a);
-    border-color: #4a7cdf;
-    color: #FFD700;
-    box-shadow: 0 4px 12px rgba(74,124,223,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
-  }
-  .case-btn.available:hover {
-    transform: scale(1.08);
-    box-shadow: 0 8px 24px rgba(74,124,223,0.7);
-    border-color: #FFD700;
-    z-index: 2;
-  }
-  .case-btn.correct {
-    background: linear-gradient(135deg, #1a5c1a, #0e3d0e);
-    border-color: #2a8c2a;
-    color: rgba(255,255,255,0.4);
-    cursor: default;
-    opacity: 0.7;
-  }
-  .case-btn.wrong {
-    background: linear-gradient(135deg, #5c1a1a, #3d0e0e);
-    border-color: #8c2a2a;
-    color: rgba(255,255,255,0.4);
-    cursor: default;
-    opacity: 0.7;
-  }
-  .case-btn .case-num { font-size: 1.3em; line-height: 1; }
-  .case-btn .case-pts { font-size: 0.6em; color: rgba(255,215,0,0.7); font-family: Arial, sans-serif; }
-  .case-btn.correct .case-pts, .case-btn.wrong .case-pts { color: rgba(255,255,255,0.3); }
-  .case-btn .case-result { font-size: 0.9em; }
+  /* ── BOARD ── */
+  #board-screen { flex-direction:column; background:linear-gradient(180deg,#05051a 0%,#0d1044 100%); }
+  .board-header { background:linear-gradient(90deg,#10104a,#1c1c7e,#10104a); padding:10px 24px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid var(--gold); flex-shrink:0; }
+  .board-title { font-family:'Bebas Neue',sans-serif; font-size:1.6rem; color:var(--gold); letter-spacing:4px; }
+  .active-team-banner { background:rgba(255,215,0,.12); border:1px solid rgba(255,215,0,.4); border-radius:6px; padding:6px 18px; text-align:center; }
+  .active-team-banner .label { font-family:'Barlow Condensed',sans-serif; font-size:.7rem; letter-spacing:3px; color:var(--gold); text-transform:uppercase; }
+  .active-team-banner .name { font-family:'Bebas Neue',sans-serif; font-size:1.3rem; color:#fff; letter-spacing:2px; }
+  .streak-display { display:flex; align-items:center; gap:6px; }
+  .streak-display-label { font-family:'Barlow Condensed',sans-serif; font-size:.72rem; letter-spacing:2px; color:var(--gold); margin-right:4px; }
+  .streak-pip { width:18px; height:18px; border-radius:4px; border:2px solid rgba(255,215,0,.3); background:rgba(255,255,255,.05); transition:all .3s; }
+  .streak-pip.filled { background:var(--gold); border-color:var(--gold); box-shadow:0 0 8px var(--gold-glow); }
+  .score-strip { display:flex; padding:6px 20px; gap:10px; background:rgba(0,0,0,.25); border-bottom:1px solid rgba(255,215,0,.12); flex-shrink:0; overflow-x:auto; }
+  .team-pill { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:4px 14px; display:flex; align-items:center; gap:8px; white-space:nowrap; transition:border-color .3s,background .3s; flex-shrink:0; }
+  .team-pill.is-active { border-color:var(--gold); background:rgba(255,215,0,.1); }
+  .team-pill .t-name { font-family:'Barlow Condensed',sans-serif; font-size:.8rem; font-weight:700; letter-spacing:1px; color:var(--text-muted); }
+  .team-pill.is-active .t-name { color:var(--gold); }
+  .team-pill .t-score { font-family:'Bebas Neue',sans-serif; font-size:1.2rem; color:#fff; letter-spacing:1px; }
+  .team-pill .t-dot { width:8px; height:8px; border-radius:50%; }
+  .t-streak { display:flex; gap:3px; align-items:center; }
+  .t-s-pip { width:9px; height:9px; border-radius:2px; border:1px solid rgba(255,215,0,.25); background:rgba(255,255,255,.04); transition:all .3s; }
+  .t-s-pip.filled { background:var(--gold); border-color:var(--gold); box-shadow:0 0 4px var(--gold-glow); }
+  .legend { display:flex; justify-content:center; gap:20px; padding:4px 0 2px; font-size:.72rem; color:#778; font-family:'Barlow',sans-serif; flex-shrink:0; }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .leg-dot { width:12px; height:12px; border-radius:3px; }
+  .leg-available { background:linear-gradient(135deg,#2a5cbf,#1a3a8a); border:1px solid #4a7cdf; }
+  .leg-correct { background:#1a5c1a; border:1px solid #2a8c2a; }
+  .leg-wrong { background:#5c1a1a; border:1px solid #8c2a2a; }
+  .board-grid-wrap { flex:1; display:flex; align-items:center; justify-content:center; padding:6px 16px; overflow:hidden; }
+  .board-grid { display:grid; grid-template-columns:repeat(13,1fr); gap:7px; width:100%; max-width:1100px; }
+  .case-btn { aspect-ratio:1; border:none; border-radius:8px; cursor:pointer; font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:1rem; transition:transform .12s,box-shadow .12s; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; border:2px solid transparent; }
+  .case-btn.available { background:linear-gradient(135deg,#2a5cbf,#1a3a8a); border-color:#4a7cdf; color:var(--gold); box-shadow:0 3px 10px rgba(74,124,223,.3),inset 0 1px 0 rgba(255,255,255,.08); }
+  .case-btn.available:hover { transform:scale(1.1); box-shadow:0 8px 24px rgba(74,124,223,.65); border-color:var(--gold); z-index:2; }
+  .case-btn.correct { background:linear-gradient(135deg,#1a5c1a,#0e3d0e); border-color:#2a8c2a; color:rgba(255,255,255,.35); cursor:default; opacity:.65; }
+  .case-btn.wrong { background:linear-gradient(135deg,#5c1a1a,#3d0e0e); border-color:#8c2a2a; color:rgba(255,255,255,.35); cursor:default; opacity:.65; }
+  .case-btn .case-num { font-family:'Bebas Neue',sans-serif; font-size:1.4em; line-height:1; }
+  .case-btn .case-pts { font-size:.55em; color:rgba(255,215,0,.65); font-family:'Barlow',sans-serif; font-weight:500; }
+  .case-btn.correct .case-pts, .case-btn.wrong .case-pts { color:rgba(255,255,255,.2); }
+  .case-btn .case-result { font-size:.9em; }
+  .board-footer { padding:7px 20px; display:flex; justify-content:center; gap:12px; flex-shrink:0; border-top:1px solid rgba(255,215,0,.15); }
 
-  .board-footer {
-    padding: 8px 20px;
-    display: flex;
-    justify-content: center;
-    gap: 16px;
-    flex-shrink: 0;
-    border-top: 2px solid rgba(255,215,0,0.2);
-  }
-  .btn-sm {
-    background: rgba(255,255,255,0.08);
-    color: #aaa;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 8px 20px;
-    font-size: 0.8rem;
-    font-family: Arial, sans-serif;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-  }
-  .btn-sm:hover { background: rgba(255,255,255,0.15); color: #fff; }
-  .btn-sm.danger { border-color: #8c2a2a; color: #e07070; }
-  .btn-sm.danger:hover { background: rgba(140,42,42,0.3); }
-
-  /* ── QUESTION SCREEN ── */
-  #question-screen {
-    flex-direction: row;
-    background: linear-gradient(135deg, #0d1044 0%, #05051a 100%);
-  }
-  .q-left {
-    width: 300px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding: 24px;
-    border-right: 2px solid rgba(255,215,0,0.3);
-  }
-  .briefcase-icon {
-    font-size: 7rem;
-    filter: drop-shadow(0 0 20px rgba(255,215,0,0.5));
-    animation: float 3s ease-in-out infinite;
-  }
+  /* ── QUESTION ── */
+  #question-screen { flex-direction:row; background:linear-gradient(135deg,#0d1044 0%,#05051a 100%); }
+  .q-left { width:280px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px 20px; border-right:1px solid rgba(255,215,0,.2); background:rgba(0,0,0,.2); }
+  .briefcase-icon { font-size:6rem; filter:drop-shadow(0 0 24px rgba(255,215,0,.45)); animation:float 3s ease-in-out infinite; }
   @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
-  .case-number-badge {
-    background: linear-gradient(135deg, #FFD700, #FFA500);
-    color: #0a0a2e;
-    font-size: 2.5rem;
-    font-weight: 900;
-    width: 70px;
-    height: 70px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 0 20px rgba(255,215,0,0.5);
-  }
-  .pts-badge {
-    background: rgba(255,215,0,0.15);
-    border: 2px solid #FFD700;
-    color: #FFD700;
-    padding: 8px 20px;
-    border-radius: 20px;
-    font-size: 1.2rem;
-    font-weight: 900;
-  }
-  .hint-box {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 0.75rem;
-    color: #8ab4f8;
-    font-family: Arial, sans-serif;
-    text-align: center;
-    line-height: 1.4;
-    width: 100%;
-  }
-  .hint-box strong { color: #aac8ff; display: block; margin-bottom: 4px; }
+  .case-number-badge { background:linear-gradient(135deg,var(--gold),#FFA500); color:var(--blue-deep); font-family:'Bebas Neue',sans-serif; font-size:2.6rem; width:68px; height:68px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 0 24px var(--gold-glow); }
+  .pts-badge { background:rgba(255,215,0,.12); border:1px solid var(--gold); color:var(--gold); padding:6px 18px; border-radius:20px; font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:2px; }
+  .active-team-left { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:10px 14px; text-align:center; width:100%; }
+  .active-team-left .atl-label { font-family:'Barlow Condensed',sans-serif; font-size:.68rem; letter-spacing:3px; color:var(--text-muted); text-transform:uppercase; }
+  .active-team-left .atl-name { font-family:'Bebas Neue',sans-serif; font-size:1.3rem; color:var(--gold); letter-spacing:2px; }
+  .hint-box { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:10px 12px; font-size:.73rem; color:#8ab4f8; font-family:'Barlow',sans-serif; text-align:center; line-height:1.4; width:100%; }
+  .hint-box strong { color:#aac8ff; display:block; margin-bottom:4px; font-family:'Barlow Condensed',sans-serif; font-size:.75rem; letter-spacing:2px; }
+  .q-right { flex:1; display:flex; flex-direction:column; padding:28px 36px; gap:18px; }
+  .q-header { display:flex; align-items:center; gap:12px; border-bottom:1px solid rgba(255,215,0,.25); padding-bottom:14px; }
+  .q-header .topic-tag { background:rgba(74,124,223,.2); border:1px solid #4a7cdf; color:#a0c4ff; padding:3px 11px; border-radius:20px; font-size:.75rem; font-family:'Barlow Condensed',sans-serif; letter-spacing:1px; }
+  .q-header h2 { font-family:'Barlow Condensed',sans-serif; font-size:1.3rem; font-weight:700; color:var(--gold); letter-spacing:2px; }
+  .question-text { flex:1; display:flex; align-items:center; background:rgba(0,0,0,.3); border:1px solid rgba(74,124,223,.35); border-radius:12px; padding:24px 28px; font-size:1.35rem; line-height:1.65; color:#e8f0ff; font-family:'Barlow',sans-serif; font-weight:400; }
+  .timer-label { text-align:center; font-size:.9rem; color:#778; font-family:'Barlow',sans-serif; }
+  .timer-label span { font-family:'Bebas Neue',sans-serif; color:var(--gold); font-size:1.5rem; letter-spacing:2px; }
+  .timer-bar { height:7px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; }
+  .timer-fill { height:100%; width:100%; border-radius:4px; transition:width 1s linear,background-color 1s linear; }
+  .timer-fill.green { background:var(--green); }
+  .timer-fill.yellow { background:#f39c12; }
+  .timer-fill.red { background:var(--red); }
+  .q-actions { display:flex; gap:14px; }
+  .btn-reveal { flex:1; background:linear-gradient(135deg,var(--green),var(--green-dark)); color:#fff; border:none; padding:14px; font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:3px; border-radius:8px; cursor:pointer; box-shadow:0 4px 16px var(--green-glow); transition:transform .12s; }
+  .btn-reveal:hover { transform:translateY(-2px); }
+  .btn-back-q { background:rgba(255,255,255,.06); color:#888; border:1px solid rgba(255,255,255,.15); padding:14px 22px; font-size:.85rem; font-family:'Barlow',sans-serif; border-radius:8px; cursor:pointer; transition:background .2s; }
+  .btn-back-q:hover { background:rgba(255,255,255,.13); color:#fff; }
 
-  .q-right {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 32px 40px;
-    gap: 20px;
-  }
-  .q-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border-bottom: 2px solid rgba(255,215,0,0.3);
-    padding-bottom: 16px;
-  }
-  .q-header .topic-tag {
-    background: rgba(74,124,223,0.3);
-    border: 1px solid #4a7cdf;
-    color: #a0c4ff;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    font-family: Arial, sans-serif;
-  }
-  .q-header h2 { font-size: 1.3rem; color: #FFD700; }
+  /* ── ANSWER ── */
+  #answer-screen { flex-direction:row; background:linear-gradient(135deg,#05051a 0%,#0d1044 100%); }
+  .a-left { width:280px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px 20px; border-right:1px solid rgba(255,215,0,.2); background:rgba(0,0,0,.2); }
+  .streak-info-box { background:rgba(255,215,0,.08); border:1px solid rgba(255,215,0,.25); border-radius:8px; padding:10px 14px; text-align:center; width:100%; }
+  .streak-info-box .sib-label { font-family:'Barlow Condensed',sans-serif; font-size:.68rem; letter-spacing:3px; color:var(--gold); text-transform:uppercase; display:block; margin-bottom:4px; }
+  .streak-pips-row { display:flex; gap:6px; justify-content:center; }
+  .s-pip { width:20px; height:20px; border-radius:4px; border:2px solid rgba(255,215,0,.3); background:rgba(255,255,255,.04); transition:all .3s; }
+  .s-pip.filled { background:var(--gold); border-color:var(--gold); box-shadow:0 0 8px var(--gold-glow); }
+  .streak-note { font-size:.65rem; color:var(--text-muted); margin-top:5px; font-family:'Barlow',sans-serif; }
+  .a-right { flex:1; display:flex; flex-direction:column; padding:28px 36px; gap:18px; }
+  .a-header { font-family:'Barlow Condensed',sans-serif; font-size:1.4rem; font-weight:700; color:var(--green); letter-spacing:3px; border-bottom:1px solid rgba(39,174,96,.25); padding-bottom:14px; display:flex; align-items:center; gap:10px; }
+  .answer-box { flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(39,174,96,.35); border-radius:12px; padding:24px 28px; font-size:1.1rem; line-height:1.72; color:#d4edda; font-family:'Barlow',sans-serif; display:flex; align-items:center; }
+  .verdict-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .btn-deal { background:linear-gradient(135deg,var(--green),var(--green-dark)); color:#fff; border:none; padding:18px; font-family:'Bebas Neue',sans-serif; font-size:1.6rem; letter-spacing:3px; border-radius:10px; cursor:pointer; box-shadow:0 6px 20px var(--green-glow); transition:transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-deal:hover { transform:scale(1.03); }
+  .btn-deal small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.75; letter-spacing:1px; }
+  .btn-nodeal { background:linear-gradient(135deg,var(--red),var(--red-dark)); color:#fff; border:none; padding:18px; font-family:'Bebas Neue',sans-serif; font-size:1.6rem; letter-spacing:3px; border-radius:10px; cursor:pointer; box-shadow:0 6px 20px var(--red-glow); transition:transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-nodeal:hover { transform:scale(1.03); }
+  .btn-nodeal small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.75; letter-spacing:1px; }
 
-  .question-text {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    background: rgba(0,0,0,0.3);
-    border: 2px solid rgba(74,124,223,0.4);
-    border-radius: 12px;
-    padding: 28px 32px;
-    font-size: 1.4rem;
-    line-height: 1.6;
-    color: #e8f0ff;
-    font-family: Arial, sans-serif;
-    font-weight: normal;
-  }
+  /* ── STREAK SCREEN ── */
+  #streak-screen { flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,#2a2000 0%,#0a0a2e 65%); gap:24px; text-align:center; }
+  .streak-title { font-family:'Bebas Neue',sans-serif; font-size:5rem; color:var(--gold); text-shadow:0 0 60px var(--gold-glow); letter-spacing:8px; animation:goldPulse 1s ease-in-out infinite alternate; }
+  @keyframes goldPulse { from{text-shadow:0 0 40px var(--gold-glow)} to{text-shadow:0 0 80px rgba(255,215,0,.7),0 0 120px rgba(255,215,0,.3)} }
+  .streak-team-name { font-family:'Barlow Condensed',sans-serif; font-size:1.6rem; font-weight:700; color:var(--text-bright); letter-spacing:4px; }
+  .streak-bonus-box { background:rgba(255,215,0,.1); border:2px solid var(--gold); border-radius:16px; padding:28px 48px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .streak-bonus-label { font-family:'Barlow Condensed',sans-serif; font-size:.85rem; letter-spacing:4px; color:var(--gold); text-transform:uppercase; }
+  .streak-bonus-value { font-family:'Bebas Neue',sans-serif; font-size:4rem; color:#fff; letter-spacing:2px; line-height:1; }
+  .btn-continue { font-family:'Bebas Neue',sans-serif; background:linear-gradient(135deg,var(--gold),#FFA500); color:var(--blue-deep); border:none; padding:14px 48px; font-size:1.6rem; letter-spacing:4px; border-radius:8px; cursor:pointer; box-shadow:0 6px 24px var(--gold-glow); transition:transform .12s; }
+  .btn-continue:hover { transform:translateY(-2px); }
 
-  .timer-bar {
-    height: 8px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  .timer-fill {
-    height: 100%;
-    width: 100%;
-    background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60);
-    background-size: 300% 100%;
-    background-position: 100% 0;
-    border-radius: 4px;
-    transition: width 1s linear, background-position 1s linear;
-  }
-  .timer-label {
-    text-align: center;
-    font-size: 1rem;
-    color: #aaa;
-    font-family: Arial, sans-serif;
-  }
-  .timer-label span { color: #FFD700; font-weight: bold; font-size: 1.4rem; }
+  /* ── BANKER CALL ── */
+  #banker-screen { flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,#1a0a00 0%,#0a0a2e 65%); gap:22px; text-align:center; padding:40px; }
+  .banker-phone { font-size:6rem; animation:phoneRing .45s ease-in-out infinite alternate; }
+  @keyframes phoneRing { from{transform:rotate(-8deg) scale(1)} to{transform:rotate(8deg) scale(1.06)} }
+  .banker-title { font-family:'Bebas Neue',sans-serif; font-size:3.5rem; color:var(--orange); letter-spacing:6px; text-shadow:0 0 40px var(--orange-glow); }
+  .banker-subtitle { font-family:'Barlow Condensed',sans-serif; font-size:1rem; color:var(--text-muted); letter-spacing:3px; text-transform:uppercase; }
+  .banker-team-callout { font-family:'Bebas Neue',sans-serif; font-size:2rem; color:#fff; letter-spacing:3px; }
+  .banker-offer-box { background:rgba(230,126,34,.1); border:2px solid var(--orange); border-radius:16px; padding:24px 40px; display:flex; flex-direction:column; align-items:center; gap:10px; max-width:540px; width:100%; }
+  .banker-offer-label { font-family:'Barlow Condensed',sans-serif; font-size:.85rem; letter-spacing:4px; color:var(--orange); text-transform:uppercase; }
+  .banker-pts-display { font-family:'Bebas Neue',sans-serif; font-size:3.2rem; color:var(--gold); line-height:1; letter-spacing:2px; }
+  .banker-pts-sub { font-family:'Barlow',sans-serif; font-size:.8rem; color:var(--text-muted); }
+  .banker-offer-desc { font-family:'Barlow',sans-serif; font-size:.95rem; color:#f0d0a0; line-height:1.65; text-align:center; }
+  .banker-btns { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:480px; }
+  .btn-banker-accept { background:linear-gradient(135deg,var(--orange),var(--orange-dark)); color:#fff; border:none; padding:20px; font-family:'Bebas Neue',sans-serif; font-size:1.5rem; letter-spacing:3px; border-radius:10px; cursor:pointer; box-shadow:0 6px 20px var(--orange-glow); transition:transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-banker-accept:hover { transform:scale(1.03); }
+  .btn-banker-accept small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.8; letter-spacing:1px; }
+  .btn-banker-decline { background:rgba(255,255,255,.07); color:#ccc; border:1px solid rgba(255,255,255,.2); padding:20px; font-family:'Bebas Neue',sans-serif; font-size:1.5rem; letter-spacing:3px; border-radius:10px; cursor:pointer; transition:background .2s,transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-banker-decline:hover { background:rgba(255,255,255,.14); transform:scale(1.02); }
+  .btn-banker-decline small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.7; letter-spacing:1px; }
 
-  .q-actions { display: flex; gap: 16px; }
-  .btn-reveal {
-    flex: 1;
-    background: linear-gradient(135deg, #27ae60, #1e8449);
-    color: #fff;
-    border: none;
-    padding: 16px;
-    font-size: 1.1rem;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-    border-radius: 8px;
-    cursor: pointer;
-    box-shadow: 0 4px 16px rgba(39,174,96,0.4);
-    transition: transform 0.1s;
-    letter-spacing: 1px;
-  }
-  .btn-reveal:hover { transform: translateY(-2px); }
-  .btn-back-q {
-    background: rgba(255,255,255,0.08);
-    color: #aaa;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 16px 24px;
-    font-size: 0.9rem;
-    font-family: Arial, sans-serif;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .btn-back-q:hover { background: rgba(255,255,255,0.15); color: #fff; }
+  /* ── BANKER QUESTION ── */
+  #banker-question-screen { flex-direction:row; background:linear-gradient(135deg,#1a0800 0%,#05051a 100%); }
+  .bq-left { width:280px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px 20px; border-right:1px solid rgba(230,126,34,.3); background:rgba(0,0,0,.2); }
+  .banker-icon-sm { font-size:4rem; }
+  .risk-badge { background:rgba(230,126,34,.12); border:2px solid var(--orange); border-radius:12px; padding:14px 18px; text-align:center; width:100%; }
+  .risk-badge .rb-label { font-family:'Barlow Condensed',sans-serif; font-size:.7rem; letter-spacing:3px; color:var(--orange); text-transform:uppercase; display:block; margin-bottom:6px; }
+  .risk-badge .rb-row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .risk-badge .rb-col { text-align:center; }
+  .risk-badge .rb-col-label { font-family:'Barlow Condensed',sans-serif; font-size:.6rem; letter-spacing:2px; color:var(--text-muted); display:block; }
+  .risk-badge .rb-col-val { font-family:'Bebas Neue',sans-serif; font-size:1.6rem; line-height:1; }
+  .risk-badge .rb-col-val.current { color:#ccc; }
+  .risk-badge .rb-col-val.doubled { color:var(--gold); }
+  .risk-badge .rb-arrow { font-size:1.4rem; color:var(--orange); }
+  .risk-badge .rb-sub { font-family:'Barlow',sans-serif; font-size:.6rem; color:var(--text-muted); margin-top:5px; }
+  .bq-right { flex:1; display:flex; flex-direction:column; padding:28px 36px; gap:18px; }
+  .bq-header { display:flex; align-items:center; gap:12px; border-bottom:1px solid rgba(230,126,34,.3); padding-bottom:14px; }
+  .bq-tag { background:rgba(230,126,34,.2); border:1px solid var(--orange); color:#f0c080; padding:3px 11px; border-radius:20px; font-size:.75rem; font-family:'Barlow Condensed',sans-serif; letter-spacing:1px; }
+  .bq-header h2 { font-family:'Barlow Condensed',sans-serif; font-size:1.3rem; font-weight:700; color:var(--orange); letter-spacing:2px; }
+  .btn-reveal-orange { flex:1; background:linear-gradient(135deg,var(--orange),var(--orange-dark)); color:#fff; border:none; padding:14px; font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:3px; border-radius:8px; cursor:pointer; box-shadow:0 4px 16px var(--orange-glow); transition:transform .12s; }
+  .btn-reveal-orange:hover { transform:translateY(-2px); }
 
+  /* ── BANKER ANSWER ── */
+  #banker-answer-screen { flex-direction:row; background:linear-gradient(135deg,#05051a 0%,#1a0800 100%); }
+  .ba-left { width:280px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px 20px; border-right:1px solid rgba(230,126,34,.3); background:rgba(0,0,0,.2); }
+  .ba-right { flex:1; display:flex; flex-direction:column; padding:28px 36px; gap:18px; }
+  .ba-header { font-family:'Barlow Condensed',sans-serif; font-size:1.4rem; font-weight:700; color:var(--orange); letter-spacing:3px; border-bottom:1px solid rgba(230,126,34,.3); padding-bottom:14px; }
+  .banker-answer-box { flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(230,126,34,.35); border-radius:12px; padding:24px 28px; font-size:1.1rem; line-height:1.72; color:#f0d8b8; font-family:'Barlow',sans-serif; display:flex; align-items:center; }
+  .banker-verdict-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .btn-doubled { background:linear-gradient(135deg,var(--gold),#FFA500); color:var(--blue-deep); border:none; padding:18px; font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:3px; border-radius:10px; cursor:pointer; box-shadow:0 6px 20px var(--gold-glow); transition:transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-doubled:hover { transform:scale(1.03); }
+  .btn-doubled small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.8; letter-spacing:1px; color:var(--blue-deep); }
+  .btn-lost { background:linear-gradient(135deg,#3d0e0e,#5c1a1a); color:#e07070; border:1px solid #8c2a2a; padding:18px; font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:3px; border-radius:10px; cursor:pointer; box-shadow:0 6px 20px rgba(92,26,26,.5); transition:transform .12s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .btn-lost:hover { transform:scale(1.03); }
+  .btn-lost small { font-size:.55rem; font-family:'Barlow',sans-serif; font-weight:400; opacity:.7; letter-spacing:1px; }
 
-  #answer-screen {
-    flex-direction: row;
-    background: linear-gradient(135deg, #05051a 0%, #0d1044 100%);
-  }
-  .a-left {
-    width: 300px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding: 24px;
-    border-right: 2px solid rgba(255,215,0,0.3);
-  }
-  .a-right {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 32px 40px;
-    gap: 20px;
-  }
-  .a-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 1.5rem;
-    color: #27ae60;
-    font-weight: 900;
-    border-bottom: 2px solid rgba(39,174,96,0.3);
-    padding-bottom: 16px;
-  }
-  .answer-box {
-    flex: 1;
-    background: rgba(0,0,0,0.4);
-    border: 2px solid rgba(39,174,96,0.4);
-    border-radius: 12px;
-    padding: 28px 32px;
-    font-size: 1.15rem;
-    line-height: 1.7;
-    color: #d4edda;
-    font-family: Arial, sans-serif;
-    font-weight: normal;
-    display: flex;
-    align-items: center;
-  }
-  .verdict-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  .btn-deal {
-    background: linear-gradient(135deg, #27ae60, #1e8449);
-    color: #fff;
-    border: none;
-    padding: 20px;
-    font-size: 1.3rem;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-    border-radius: 10px;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(39,174,96,0.5);
-    transition: transform 0.1s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-  .btn-deal:hover { transform: scale(1.03); }
-  .btn-deal small { font-size: 0.65rem; font-family: Arial, sans-serif; font-weight: normal; opacity: 0.8; }
-  .btn-nodeal {
-    background: linear-gradient(135deg, #e74c3c, #c0392b);
-    color: #fff;
-    border: none;
-    padding: 20px;
-    font-size: 1.3rem;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-    border-radius: 10px;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(231,76,60,0.5);
-    transition: transform 0.1s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-  .btn-nodeal:hover { transform: scale(1.03); }
-  .btn-nodeal small { font-size: 0.65rem; font-family: Arial, sans-serif; font-weight: normal; opacity: 0.8; }
-
-  /* ── MODAL ── */
-  .modal-overlay {
-    display: none;
-    position: fixed; top:0; left:0; right:0; bottom:0;
-    background: rgba(0,0,0,0.75);
-    z-index: 100;
-    align-items: center;
-    justify-content: center;
-  }
-  .modal-overlay.open { display: flex; }
-  .modal {
-    background: linear-gradient(135deg, #1a1a5e, #0d0d3a);
-    border: 2px solid #FFD700;
-    border-radius: 16px;
-    padding: 32px;
-    max-width: 480px;
-    width: 90%;
-    text-align: center;
-  }
-  .modal h3 { font-size: 1.5rem; color: #FFD700; margin-bottom: 12px; }
-  .modal p { font-family: Arial, sans-serif; color: #ccc; margin-bottom: 24px; line-height: 1.5; }
-  .modal-btns { display: flex; gap: 12px; justify-content: center; }
-  .modal-cancel {
-    background: rgba(255,255,255,0.08);
-    color: #aaa;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 10px 24px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: Arial, sans-serif;
-  }
-  .modal-confirm {
-    background: #e74c3c;
-    color: #fff;
-    border: none;
-    padding: 10px 24px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-weight: 900;
-  }
+  /* ── MODALS ── */
+  .modal-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.78); z-index:100; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:linear-gradient(135deg,#1a1a5e,#0d0d3a); border:1px solid rgba(255,215,0,.4); border-radius:14px; padding:28px 32px; max-width:460px; width:90%; text-align:center; }
+  .modal h3 { font-family:'Bebas Neue',sans-serif; font-size:1.8rem; color:var(--gold); letter-spacing:3px; margin-bottom:10px; }
+  .modal p { font-family:'Barlow',sans-serif; color:#bbb; margin-bottom:22px; line-height:1.5; font-size:.95rem; }
+  .modal-btns { display:flex; gap:10px; justify-content:center; }
+  .modal-cancel { background:rgba(255,255,255,.07); color:#aaa; border:1px solid rgba(255,255,255,.18); padding:9px 22px; border-radius:6px; cursor:pointer; font-family:'Barlow',sans-serif; font-size:.9rem; }
+  .modal-confirm { background:var(--red); color:#fff; border:none; padding:9px 22px; border-radius:6px; cursor:pointer; font-family:'Bebas Neue',sans-serif; font-size:1rem; letter-spacing:2px; }
+  .score-adj-grid { display:flex; flex-direction:column; gap:10px; margin-bottom:18px; max-height:300px; overflow-y:auto; }
+  .score-adj-row { display:flex; align-items:center; gap:10px; }
+  .score-adj-row input[type=text] { flex:1; background:rgba(255,255,255,.07); border:1px solid rgba(255,215,0,.25); color:#fff; padding:8px 12px; border-radius:6px; font-family:'Barlow',sans-serif; font-size:.9rem; outline:none; }
+  .score-adj-row input[type=text]:focus { border-color:var(--gold); }
+  .score-ctrl { display:flex; align-items:center; gap:6px; }
+  .score-btn { width:26px; height:26px; border-radius:50%; border:1px solid rgba(255,215,0,.3); background:rgba(255,215,0,.08); color:var(--gold); font-size:1rem; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s; }
+  .score-btn:hover { background:rgba(255,215,0,.25); }
+  .score-adj-row input[type=number] { width:52px; text-align:center; background:rgba(255,255,255,.08); border:1px solid rgba(255,215,0,.3); color:var(--gold); font-size:.95rem; padding:4px; border-radius:4px; font-family:'Bebas Neue',sans-serif; }
+  .team-dot-adj { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
 
   /* ── TOAST ── */
-  .toast {
-    position: fixed;
-    bottom: 30px;
-    left: 50%;
-    transform: translateX(-50%) translateY(80px);
-    background: #FFD700;
-    color: #0a0a2e;
-    padding: 12px 28px;
-    border-radius: 30px;
-    font-weight: 900;
-    font-size: 1rem;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-    transition: transform 0.3s ease;
-    z-index: 200;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-  .toast.show { transform: translateX(-50%) translateY(0); }
-
-  /* ── SCORE EDITOR ── */
-  .score-edit-area {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .score-edit-area input {
-    width: 60px;
-    text-align: center;
-    background: rgba(255,255,255,0.1);
-    border: 1px solid rgba(255,215,0,0.4);
-    color: #FFD700;
-    font-size: 1rem;
-    padding: 4px;
-    border-radius: 4px;
-    font-family: 'Arial Black', Arial, sans-serif;
-  }
-  .score-btn {
-    width: 26px; height: 26px;
-    border-radius: 50%;
-    border: 1px solid rgba(255,215,0,0.4);
-    background: rgba(255,215,0,0.1);
-    color: #FFD700;
-    cursor: pointer;
-    font-size: 1rem;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: bold;
-  }
-  .score-btn:hover { background: rgba(255,215,0,0.3); }
+  .toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--gold); color:var(--blue-deep); padding:11px 28px; border-radius:30px; font-family:'Bebas Neue',sans-serif; font-size:1rem; letter-spacing:2px; box-shadow:0 4px 20px rgba(0,0,0,.4); transition:transform .3s ease; z-index:200; pointer-events:none; white-space:nowrap; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
 
-
+<!-- TITLE -->
 <div id="title-screen" class="screen active">
   <h1>💼 DEAL OR NO DEAL</h1>
-  <div class="sub">OS PROCESSES EDITION</div>
-  <div class="tagline">26 Briefcases · 26 Concepts · One Winning Team</div>
-  <button class="btn-primary" onclick="showBoard()">▶ START GAME</button>
+  <div class="sub">OS Processes Edition</div>
+  <div class="tagline">26 Briefcases · 26 Concepts · Multiple Teams</div>
+  <button class="btn-primary" onclick="showScreen('setup-screen')">▶ START GAME</button>
 </div>
 
+<!-- SETUP -->
+<div id="setup-screen" class="screen">
+  <h2>TEAM SETUP</h2>
+  <div class="setup-card">
+    <div>
+      <label>NUMBER OF TEAMS</label>
+      <div class="team-count-row">
+        <button class="count-btn" onclick="changeTeamCount(-1)">−</button>
+        <span class="count-display" id="team-count-display">3</span>
+        <button class="count-btn" onclick="changeTeamCount(1)">+</button>
+        <span style="font-size:.8rem;color:var(--text-muted);margin-left:8px;font-family:'Barlow',sans-serif;">(2–8)</span>
+      </div>
+    </div>
+    <div>
+      <label>TEAM NAMES</label>
+      <div id="team-name-inputs" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+  <button class="btn-primary" onclick="startGame()">▶ BEGIN</button>
+  <button class="btn-sm" onclick="showScreen('title-screen')" style="margin-top:-6px;">← Back</button>
+</div>
 
+<!-- BOARD -->
 <div id="board-screen" class="screen">
   <div class="board-header">
-    <div class="board-title">📋 THE BOARD — PICK YOUR CASE</div>
-    <div class="score-area" id="score-area"></div>
+    <div class="board-title">📋 PICK A BRIEFCASE</div>
+    <div class="active-team-banner">
+      <div class="label">ACTIVE TEAM</div>
+      <div class="name" id="active-team-name">—</div>
+    </div>
+    <div class="streak-display">
+      <span class="streak-display-label">🔥 STREAK</span>
+      <div class="streak-pip" id="streak-pip-0"></div>
+      <div class="streak-pip" id="streak-pip-1"></div>
+      <div class="streak-pip" id="streak-pip-2"></div>
+    </div>
   </div>
+  <div class="score-strip" id="score-strip"></div>
   <div class="legend">
     <span><span class="leg-dot leg-available"></span> Available</span>
-    <span><span class="leg-dot leg-correct"></span> ✔ Correct (DEAL)</span>
-    <span><span class="leg-dot leg-wrong"></span> ✘ Wrong (NO DEAL)</span>
+    <span><span class="leg-dot leg-correct"></span> ✔ DEAL (correct)</span>
+    <span><span class="leg-dot leg-wrong"></span> ✘ NO DEAL (wrong)</span>
   </div>
-  <div class="board-grid-wrap">
-    <div class="board-grid" id="board-grid"></div>
-  </div>
+  <div class="board-grid-wrap"><div class="board-grid" id="board-grid"></div></div>
   <div class="board-footer">
-    <button class="btn-sm" onclick="openScoreModal()">✏️ Edit Teams / Scores</button>
+    <button class="btn-sm" onclick="openScoreModal()">✏️ Edit Scores</button>
     <button class="btn-sm danger" onclick="openResetModal()">🔄 Reset Game</button>
   </div>
 </div>
 
-
+<!-- QUESTION -->
 <div id="question-screen" class="screen">
   <div class="q-left">
     <div class="briefcase-icon">💼</div>
     <div class="case-number-badge" id="q-num">1</div>
     <div class="pts-badge" id="q-pts">1 pt</div>
-    <div class="hint-box">
-      <strong>💡 HINT</strong>
-      <span id="q-hint"></span>
+    <div class="active-team-left">
+      <div class="atl-label">Answering</div>
+      <div class="atl-name" id="q-team-name">—</div>
     </div>
+    <div class="hint-box"><strong>💡 HINT</strong><span id="q-hint"></span></div>
   </div>
   <div class="q-right">
     <div class="q-header">
@@ -585,7 +333,7 @@
     </div>
     <div class="question-text" id="q-text"></div>
     <div class="timer-label">⏱ <span id="timer-num">30</span> seconds</div>
-    <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+    <div class="timer-bar"><div class="timer-fill green" id="timer-fill"></div></div>
     <div class="q-actions">
       <button class="btn-back-q" onclick="goBack()">← Back to Board</button>
       <button class="btn-reveal" onclick="showAnswer()">✅ Reveal Answer</button>
@@ -593,34 +341,158 @@
   </div>
 </div>
 
-
+<!-- ANSWER -->
 <div id="answer-screen" class="screen">
   <div class="a-left">
     <div class="briefcase-icon">💼</div>
     <div class="case-number-badge" id="a-num">1</div>
     <div class="pts-badge" id="a-pts">1 pt</div>
+    <div class="streak-info-box">
+      <span class="sib-label">🔥 Team Streak</span>
+      <div class="streak-pips-row">
+        <div class="s-pip" id="a-pip-0"></div>
+        <div class="s-pip" id="a-pip-1"></div>
+        <div class="s-pip" id="a-pip-2"></div>
+      </div>
+      <div class="streak-note">3 in a row for your team = +3 bonus!</div>
+    </div>
   </div>
   <div class="a-right">
-    <div class="a-header">✅ ANSWER REVEALED — Case #<span id="a-num2">1</span></div>
+    <div class="a-header">✅ ANSWER — Case #<span id="a-num2">1</span></div>
     <div class="answer-box" id="a-text"></div>
     <div class="verdict-row">
       <button class="btn-deal" onclick="markResult('correct')">
         ✅ DEAL!
-        <small>Correct — add points</small>
+        <small>Correct — award points to <span id="deal-team-label">team</span></small>
       </button>
       <button class="btn-nodeal" onclick="markResult('wrong')">
         ❌ NO DEAL!
-        <small>Wrong — case eliminated</small>
+        <small>Wrong — case eliminated, next team's turn</small>
       </button>
     </div>
   </div>
 </div>
 
+<!-- STREAK BONUS -->
+<div id="streak-screen" class="screen">
+  <div class="streak-title">🔥 STREAK BONUS!</div>
+  <div class="streak-team-name" id="streak-team-name">TEAM A</div>
+  <div class="streak-bonus-box">
+    <div class="streak-bonus-label">Bonus Points Awarded</div>
+    <div class="streak-bonus-value">+3 pts</div>
+    <div style="font-family:'Barlow',sans-serif;font-size:.85rem;color:var(--text-muted);">3 correct answers in a row!</div>
+  </div>
+  <button class="btn-continue" onclick="afterStreakBonus()">CONTINUE →</button>
+</div>
 
+<!-- BANKER CALL -->
+<div id="banker-screen" class="screen">
+  <div class="banker-phone">📞</div>
+  <div class="banker-title">THE BANKER IS CALLING</div>
+  <div class="banker-subtitle">5th Briefcase — A Special Offer</div>
+  <div class="banker-team-callout" id="banker-team-name">TEAM A</div>
+  <div class="banker-offer-box">
+    <div class="banker-offer-label">🏦 Banker's Offer</div>
+    <div class="banker-pts-display" id="banker-current-pts">0 pts</div>
+    <div class="banker-pts-sub">your current score</div>
+    <div class="banker-offer-desc">
+      Answer one <strong>hard question</strong> correctly and <strong>DOUBLE your points</strong>.<br>
+      Answer wrong and you <strong>lose ALL your points</strong> back to zero.<br>
+      Or play it safe and keep what you have.
+    </div>
+  </div>
+  <div class="banker-btns">
+    <button class="btn-banker-accept" onclick="acceptBankerOffer()">
+      🎲 TAKE THE RISK
+      <small>Double or lose everything</small>
+    </button>
+    <button class="btn-banker-decline" onclick="declineBankerOffer()">
+      🛡️ PLAY IT SAFE
+      <small>Keep <span id="banker-safe-pts">0</span> pts &amp; move on</small>
+    </button>
+  </div>
+</div>
+
+<!-- BANKER QUESTION -->
+<div id="banker-question-screen" class="screen">
+  <div class="bq-left">
+    <div class="banker-icon-sm">🏦</div>
+    <div class="risk-badge">
+      <span class="rb-label">At Stake</span>
+      <div class="rb-row">
+        <div class="rb-col">
+          <span class="rb-col-label">Current</span>
+          <span class="rb-col-val current" id="bq-current-pts">0</span>
+        </div>
+        <div class="rb-arrow">→</div>
+        <div class="rb-col">
+          <span class="rb-col-label">If Correct</span>
+          <span class="rb-col-val doubled" id="bq-doubled-pts">0</span>
+        </div>
+      </div>
+      <div class="rb-sub">Wrong = 0 pts</div>
+    </div>
+    <div class="active-team-left" style="margin-top:4px;">
+      <div class="atl-label">Answering</div>
+      <div class="atl-name" id="bq-team-name">—</div>
+    </div>
+    <div class="hint-box"><strong>⚠️ NO HINTS</strong>Banker's Challenge — no hints given.</div>
+  </div>
+  <div class="bq-right">
+    <div class="bq-header">
+      <h2>🏦 BANKER'S CHALLENGE</h2>
+      <span class="bq-tag">HIGH STAKES · 45s</span>
+    </div>
+    <div class="question-text" id="bq-text"></div>
+    <div class="timer-label">⏱ <span id="bq-timer-num">45</span> seconds</div>
+    <div class="timer-bar"><div class="timer-fill green" id="bq-timer-fill"></div></div>
+    <div class="q-actions">
+      <button class="btn-reveal-orange" onclick="showBankerAnswer()">✅ Reveal Answer</button>
+    </div>
+  </div>
+</div>
+
+<!-- BANKER ANSWER -->
+<div id="banker-answer-screen" class="screen">
+  <div class="ba-left">
+    <div class="banker-icon-sm">🏦</div>
+    <div class="risk-badge">
+      <span class="rb-label">The Result</span>
+      <div class="rb-row">
+        <div class="rb-col">
+          <span class="rb-col-label">Had</span>
+          <span class="rb-col-val current" id="ba-current-pts">0</span>
+        </div>
+        <div class="rb-arrow">→</div>
+        <div class="rb-col">
+          <span class="rb-col-label">Double</span>
+          <span class="rb-col-val doubled" id="ba-doubled-pts">0</span>
+        </div>
+      </div>
+      <div class="rb-sub">or 0 if wrong</div>
+    </div>
+  </div>
+  <div class="ba-right">
+    <div class="ba-header">🏦 BANKER'S ANSWER</div>
+    <div class="banker-answer-box" id="ba-text"></div>
+    <div class="banker-verdict-row">
+      <button class="btn-doubled" onclick="bankerVerdict('correct')">
+        ✅ CORRECT — DOUBLED!
+        <small>Award <span id="ba-doubled-label">0 pts</span> to team</small>
+      </button>
+      <button class="btn-lost" onclick="bankerVerdict('wrong')">
+        ❌ WRONG — POINTS LOST!
+        <small>Score reset to 0</small>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- RESET MODAL -->
 <div class="modal-overlay" id="reset-modal">
   <div class="modal">
-    <h3>🔄 Reset Game?</h3>
-    <p>This will clear all answered cases and reset all scores. Teams and names will be kept.</p>
+    <h3>🔄 RESET GAME?</h3>
+    <p>All answered cases and all scores will be cleared. Team names will be kept.</p>
     <div class="modal-btns">
       <button class="modal-cancel" onclick="closeModal('reset-modal')">Cancel</button>
       <button class="modal-confirm" onclick="resetGame()">Yes, Reset</button>
@@ -628,21 +500,21 @@
   </div>
 </div>
 
-
+<!-- SCORE MODAL -->
 <div class="modal-overlay" id="score-modal">
   <div class="modal">
-    <h3>✏️ Teams & Scores</h3>
-    <div id="team-editor" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;"></div>
-    <div class="modal-btns">
-      <button class="modal-cancel" onclick="closeModal('score-modal')">Done</button>
-    </div>
+    <h3>✏️ EDIT SCORES</h3>
+    <div class="score-adj-grid" id="score-adj-grid"></div>
+    <div class="modal-btns"><button class="modal-cancel" onclick="closeModal('score-modal')">Done</button></div>
   </div>
 </div>
-
 
 <div class="toast" id="toast"></div>
 
 <script>
+/* ══════════════════════════════════════════
+   DATA
+══════════════════════════════════════════ */
 const CASES = [
   {num:1,topic:"Process Concept",pts:1,question:"A process is a program in ___. It must execute in ______ fashion.",hint:"Think: what makes a program 'alive'?",answer:"A program in EXECUTION. It must execute in SEQUENTIAL fashion — no parallel execution of a single process's instructions."},
   {num:2,topic:"Process Memory Layout",pts:2,question:"Name the 4 key memory sections of a process in order from lowest to highest address.",hint:"Bottom to top: T-D-H-S",answer:"Text (code) → Data (global variables) → Heap (dynamic memory) → Stack (temporary data: function params, return addresses, local variables)."},
@@ -672,38 +544,139 @@ const CASES = [
   {num:26,topic:"Master Round",pts:5,question:"TRUE or FALSE — and explain: 'One program can only create one process at a time.'",hint:"Think about a computer lab where 30 students open the same app.",answer:"FALSE. One program can be SEVERAL processes simultaneously. For example, multiple users each executing the same program (e.g., a text editor) each have their own separate process instances."}
 ];
 
+/* Hard questions for the Banker — drawn randomly, never repeat until pool is exhausted */
+const BANKER_QUESTIONS = [
+  {question:"A process has 3 threads. If one thread calls fork() in Linux, how many threads does the child process have — and why?",answer:"The child has only 1 thread — the one that called fork(). The other threads are NOT duplicated in the child. Only a subsequent exec() would give a fresh process image."},
+  {question:"What is the difference between a long-term scheduler and a short-term scheduler? Which runs more frequently, and why?",answer:"Long-term (job) scheduler: admits processes from the pool into the ready queue — runs infrequently (seconds/minutes). Short-term (CPU) scheduler: selects which ready process gets the CPU next — runs very frequently (milliseconds) to maximize CPU utilization."},
+  {question:"Explain why message passing IPC is safer than shared memory IPC when processes do not trust each other.",answer:"With shared memory, both processes access the same memory region directly — a malicious or buggy process can corrupt or read unauthorized data. With message passing, the kernel mediates every exchange so processes never directly touch each other's address space."},
+  {question:"In Android's process hierarchy, which process type is terminated FIRST when memory is low, and which is LAST? Explain why.",answer:"Terminated first: Empty process (no active components, lowest value to the user). Terminated last: Foreground process (actively interacting with the user — killing it would be immediately visible and disruptive)."},
+  {question:"Why does Chrome use a separate Renderer process per website tab, and what security mechanism is applied to the Renderer?",answer:"Each tab gets its own Renderer so a crash in one tab doesn't affect others. The Renderer runs inside a sandbox — it has restricted OS permissions and cannot directly access the file system or network, limiting damage from malicious sites."},
+  {question:"What happens to a zombie process if its parent also terminates before calling wait()?",answer:"The zombie becomes an orphan. The OS re-parents it to init/systemd (PID 1), which periodically calls wait() to collect and clean up zombie children, freeing the process table entry."},
+  {question:"Describe two key differences between a process and a thread in terms of memory layout and creation cost.",answer:"Memory: processes have separate address spaces (code, data, heap, stack); threads share the same code, data, and heap — only the stack is per-thread. Cost: creating a process via fork() is expensive because the OS must duplicate the address space; creating a thread is cheaper since it shares the parent's resources."},
+];
 
+const TEAM_COLORS = ['#4a7cdf','#e74c3c','#27ae60','#9b59b6','#e67e22','#1abc9c','#e91e63','#ff9800'];
+const DEFAULT_NAMES = ['Team Alpha','Team Bravo','Team Charlie','Team Delta','Team Echo','Team Foxtrot','Team Golf','Team Hotel'];
+
+/* ══════════════════════════════════════════
+   STATE
+══════════════════════════════════════════ */
 let state = {
-  caseResults: {}, // num -> 'correct' | 'wrong'
-  teams: ['Team A', 'Team B', 'Team C'],
-  scores: [0, 0, 0],
-  currentCase: null
+  caseResults: {},
+  teams: ['Team Alpha','Team Bravo','Team Charlie'],
+  scores: [0,0,0],
+  teamCount: 3,
+  currentTeamIdx: 0,
+  teamCaseCount: [0,0,0],   // total cases answered per team (correct + wrong)
+  teamStreaks: [0,0,0],     // consecutive correct answers per team (resets on wrong/banker)
+  bankerUsed: [false,false,false], // has this team already had their banker offer?
+  usedBankerQIdxs: [],
+  currentCase: null,
+  bankerPreScore: 0,
+  bankerCurrentQIdx: null,
+  pendingBankerAdvance: false, // true if we need to advance turn after banker
 };
 
 let timerInterval = null;
 let timerSec = 30;
+let timerTotal = 30;
+let setupTeamCount = 3;
 
+/* ══════════════════════════════════════════
+   PERSISTENCE
+══════════════════════════════════════════ */
 function loadState() {
-  try {
-    const s = localStorage.getItem('dond_state');
-    if (s) state = JSON.parse(s);
-  } catch(e) {}
+  try { const s = localStorage.getItem('dond_v4'); if (s) state = JSON.parse(s); } catch(e) {}
 }
-
 function saveState() {
-  try { localStorage.setItem('dond_state', JSON.stringify(state)); } catch(e) {}
+  try { localStorage.setItem('dond_v4', JSON.stringify(state)); } catch(e) {}
 }
 
+/* ══════════════════════════════════════════
+   SCREENS
+══════════════════════════════════════════ */
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
 
+/* ══════════════════════════════════════════
+   SETUP
+══════════════════════════════════════════ */
+function renderSetupInputs() {
+  document.getElementById('team-count-display').textContent = setupTeamCount;
+  const wrap = document.getElementById('team-name-inputs');
+  wrap.innerHTML = '';
+  for (let i = 0; i < setupTeamCount; i++) {
+    const row = document.createElement('div');
+    row.className = 'team-input-row';
+    const dot = document.createElement('div');
+    dot.className = 'team-color-dot';
+    dot.style.background = TEAM_COLORS[i % TEAM_COLORS.length];
+    const inp = document.createElement('input');
+    inp.className = 'setup-input';
+    inp.type = 'text';
+    inp.placeholder = DEFAULT_NAMES[i];
+    inp.value = state.teams[i] || DEFAULT_NAMES[i];
+    row.appendChild(dot);
+    row.appendChild(inp);
+    wrap.appendChild(row);
+  }
+}
+
+function changeTeamCount(delta) {
+  setupTeamCount = Math.min(8, Math.max(2, setupTeamCount + delta));
+  renderSetupInputs();
+}
+
+function startGame() {
+  const inputs = document.querySelectorAll('#team-name-inputs .setup-input');
+  const n = setupTeamCount;
+  state.teamCount = n;
+  state.teams = [];
+  state.scores = [];
+  state.teamCaseCount = [];
+  state.teamStreaks = [];
+  state.bankerUsed = [];
+  state.usedBankerQIdxs = [];
+  state.caseResults = {};
+  state.currentTeamIdx = 0;
+  state.currentCase = null;
+  state.bankerPreScore = 0;
+  state.bankerCurrentQIdx = null;
+  inputs.forEach((inp, i) => {
+    state.teams.push(inp.value.trim() || DEFAULT_NAMES[i]);
+    state.scores.push(0);
+    state.teamCaseCount.push(0);
+    state.teamStreaks.push(0);
+    state.bankerUsed.push(false);
+  });
+  saveState();
+  showBoard();
+}
+
+/* ══════════════════════════════════════════
+   BOARD
+══════════════════════════════════════════ */
 function showBoard() {
   clearTimer();
   renderBoard();
-  renderScores();
+  renderScoreStrip();
+  renderHeaderStreakPips();
+  updateActiveBanner();
   showScreen('board-screen');
+}
+
+function updateActiveBanner() {
+  document.getElementById('active-team-name').textContent = state.teams[state.currentTeamIdx] || '—';
+}
+
+function renderHeaderStreakPips() {
+  const streak = state.teamStreaks[state.currentTeamIdx] || 0;
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById(`streak-pip-${i}`);
+    if (el) el.classList.toggle('filled', i < streak);
+  }
 }
 
 function renderBoard() {
@@ -713,35 +686,60 @@ function renderBoard() {
     const result = state.caseResults[c.num];
     const btn = document.createElement('button');
     btn.className = 'case-btn ' + (result || 'available');
-    const ptsLabel = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
     if (result === 'correct') {
       btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-result">✔</span>`;
-      btn.title = `Case ${c.num} — Correct! (+${c.pts}pt)`;
       btn.disabled = true;
     } else if (result === 'wrong') {
       btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-result">✘</span>`;
-      btn.title = `Case ${c.num} — No Deal`;
       btn.disabled = true;
     } else {
-      btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-pts">${ptsLabel}</span>`;
-      btn.title = `Case ${c.num} — ${ptsLabel}`;
+      const lbl = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
+      btn.innerHTML = `<span class="case-num">${c.num}</span><span class="case-pts">${lbl}</span>`;
       btn.onclick = () => openCase(c.num);
     }
     grid.appendChild(btn);
   });
 }
 
-function renderScores() {
-  const area = document.getElementById('score-area');
-  area.innerHTML = '';
+function renderScoreStrip() {
+  const strip = document.getElementById('score-strip');
+  strip.innerHTML = '';
   state.teams.forEach((name, i) => {
-    const div = document.createElement('div');
-    div.className = 'team-score';
-    div.innerHTML = `<div>${name}</div><div class="pts">${state.scores[i]} pts</div>`;
-    area.appendChild(div);
+    const pill = document.createElement('div');
+    pill.className = 'team-pill' + (i === state.currentTeamIdx ? ' is-active' : '');
+
+    const dot = document.createElement('div');
+    dot.className = 't-dot';
+    dot.style.background = TEAM_COLORS[i % TEAM_COLORS.length];
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 't-name';
+    nameSpan.textContent = name;
+
+    const scoreSpan = document.createElement('span');
+    scoreSpan.className = 't-score';
+    scoreSpan.textContent = state.scores[i] + ' pts';
+
+    const streakWrap = document.createElement('div');
+    streakWrap.className = 't-streak';
+    const ts = state.teamStreaks[i] || 0;
+    for (let p = 0; p < 3; p++) {
+      const pip = document.createElement('div');
+      pip.className = 't-s-pip' + (p < ts ? ' filled' : '');
+      streakWrap.appendChild(pip);
+    }
+
+    pill.appendChild(dot);
+    pill.appendChild(nameSpan);
+    pill.appendChild(scoreSpan);
+    pill.appendChild(streakWrap);
+    strip.appendChild(pill);
   });
 }
 
+/* ══════════════════════════════════════════
+   OPEN CASE
+══════════════════════════════════════════ */
 function openCase(num) {
   const c = CASES.find(x => x.num === num);
   state.currentCase = num;
@@ -753,126 +751,314 @@ function openCase(num) {
   document.getElementById('q-topic').textContent = c.topic;
   document.getElementById('q-text').textContent = '❓  ' + c.question;
   document.getElementById('q-hint').textContent = c.hint;
+  document.getElementById('q-team-name').textContent = state.teams[state.currentTeamIdx];
 
-  startTimer();
+  startTimer(30, 'timer-num', 'timer-fill');
   showScreen('question-screen');
 }
 
-function startTimer() {
+/* ══════════════════════════════════════════
+   TIMER
+══════════════════════════════════════════ */
+function startTimer(seconds, numId, fillId) {
   clearTimer();
-  timerSec = 30;
-  updateTimerDisplay();
+  timerSec = seconds;
+  timerTotal = seconds;
+  updateTimerDisplay(numId, fillId);
   timerInterval = setInterval(() => {
     timerSec--;
-    updateTimerDisplay();
+    updateTimerDisplay(numId, fillId);
     if (timerSec <= 0) clearTimer();
   }, 1000);
 }
 
-function updateTimerDisplay() {
-  document.getElementById('timer-num').textContent = timerSec;
-  const pct = (timerSec / 30) * 100;
-  document.getElementById('timer-fill').style.width = pct + '%';
-  // color shift
-  const pos = 100 - pct;
-  document.getElementById('timer-fill').style.backgroundPosition = pos + '% 0';
+function updateTimerDisplay(numId, fillId) {
+  document.getElementById(numId).textContent = timerSec;
+  const pct = (timerSec / timerTotal) * 100;
+  const fill = document.getElementById(fillId);
+  fill.style.width = pct + '%';
+  fill.className = 'timer-fill ' + (pct > 50 ? 'green' : pct > 25 ? 'yellow' : 'red');
 }
 
 function clearTimer() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
 }
 
+/* ══════════════════════════════════════════
+   SHOW ANSWER
+══════════════════════════════════════════ */
 function showAnswer() {
   clearTimer();
-  const num = state.currentCase;
-  const c = CASES.find(x => x.num === num);
-
-  document.getElementById('a-num').textContent = num;
-  document.getElementById('a-num2').textContent = num;
+  const c = CASES.find(x => x.num === state.currentCase);
+  document.getElementById('a-num').textContent = c.num;
+  document.getElementById('a-num2').textContent = c.num;
   document.getElementById('a-pts').textContent = c.pts === 1 ? '1 pt' : `${c.pts} pts`;
   document.getElementById('a-text').textContent = '✔  ' + c.answer;
+  document.getElementById('deal-team-label').textContent = state.teams[state.currentTeamIdx];
 
+  // Show this team's current streak BEFORE the verdict
+  const streak = state.teamStreaks[state.currentTeamIdx] || 0;
+  for (let i = 0; i < 3; i++) {
+    const pip = document.getElementById(`a-pip-${i}`);
+    if (pip) pip.classList.toggle('filled', i < streak);
+  }
   showScreen('answer-screen');
 }
 
+/* ══════════════════════════════════════════
+   MARK RESULT
+══════════════════════════════════════════ */
 function markResult(result) {
-  const num = state.currentCase;
-  const c = CASES.find(x => x.num === num);
-  state.caseResults[num] = result;
+  const c = CASES.find(x => x.num === state.currentCase);
+  const ti = state.currentTeamIdx;
+
+  state.caseResults[c.num] = result;
+  state.teamCaseCount[ti] = (state.teamCaseCount[ti] || 0) + 1;
 
   if (result === 'correct') {
-    // No automatic score assignment — host picks team
-    showToast(`✅ DEAL! Case ${num} marked correct (+${c.pts}pt available)`);
+    state.scores[ti] += c.pts;
+    state.teamStreaks[ti] = (state.teamStreaks[ti] || 0) + 1;
+
+    // Check streak bonus FIRST
+    if (state.teamStreaks[ti] >= 3) {
+      state.scores[ti] += 3;
+      state.teamStreaks[ti] = 0;
+      document.getElementById('streak-team-name').textContent = state.teams[ti];
+
+      // Check if THIS correct answer is also their 5th case
+      // If so, banker fires after streak screen
+      const triggerBanker = (state.teamCaseCount[ti] === 5 && !state.bankerUsed[ti]);
+      state._postStreakBanker = triggerBanker ? ti : null;
+
+      advanceTurn();
+      saveState();
+      showScreen('streak-screen');
+      return;
+    }
+
+    showToast(`✅ DEAL! +${c.pts} pt${c.pts > 1 ? 's' : ''} — ${state.teams[ti]} streak: ${state.teamStreaks[ti]}/3`);
   } else {
-    showToast(`❌ NO DEAL! Case ${num} eliminated`);
+    // Wrong answer — streak resets
+    state.teamStreaks[ti] = 0;
+    showToast(`❌ NO DEAL! Case ${c.num} eliminated`);
   }
 
+  saveState();
+
+  // Check if this team just completed their 5th case — trigger banker BEFORE advancing
+  if (state.teamCaseCount[ti] === 5 && !state.bankerUsed[ti]) {
+    showBankerOffer(ti);
+    return;
+  }
+
+  advanceTurn();
   saveState();
   showBoard();
 }
 
+function advanceTurn() {
+  state.currentTeamIdx = (state.currentTeamIdx + 1) % state.teams.length;
+}
+
+/* ══════════════════════════════════════════
+   STREAK SCREEN
+══════════════════════════════════════════ */
+function afterStreakBonus() {
+  // If a banker offer was queued (5th case coincided with streak), show it now
+  if (state._postStreakBanker !== null && state._postStreakBanker !== undefined) {
+    const ti = state._postStreakBanker;
+    state._postStreakBanker = null;
+    // currentTeamIdx already advanced in markResult, rewind to the team that earned it
+    // Actually the banker offer should go to the team that JUST played (ti),
+    // but we already advanced. We'll temporarily set it back.
+    state.currentTeamIdx = ti;
+    saveState();
+    showBankerOffer(ti);
+    return;
+  }
+  saveState();
+  showBoard();
+}
+
+/* ══════════════════════════════════════════
+   BANKER OFFER
+══════════════════════════════════════════ */
+function showBankerOffer(ti) {
+  state.bankerUsed[ti] = true;
+  const pts = state.scores[ti];
+  document.getElementById('banker-team-name').textContent = state.teams[ti];
+  document.getElementById('banker-current-pts').textContent = pts + ' pts';
+  document.getElementById('banker-safe-pts').textContent = pts + ' pts';
+  saveState();
+  showScreen('banker-screen');
+}
+
+function acceptBankerOffer() {
+  const ti = state.currentTeamIdx;
+  state.bankerPreScore = state.scores[ti];
+
+  // Pick random unused banker question
+  let available = BANKER_QUESTIONS.map((_,i) => i).filter(i => !state.usedBankerQIdxs.includes(i));
+  if (available.length === 0) { state.usedBankerQIdxs = []; available = BANKER_QUESTIONS.map((_,i) => i); }
+  const qIdx = available[Math.floor(Math.random() * available.length)];
+  state.usedBankerQIdxs.push(qIdx);
+  state.bankerCurrentQIdx = qIdx;
+  saveState();
+
+  const bq = BANKER_QUESTIONS[qIdx];
+  const doubled = state.bankerPreScore * 2;
+
+  document.getElementById('bq-team-name').textContent = state.teams[ti];
+  document.getElementById('bq-current-pts').textContent = state.bankerPreScore + ' pts';
+  document.getElementById('bq-doubled-pts').textContent = doubled + ' pts';
+  document.getElementById('bq-text').textContent = '❓  ' + bq.question;
+
+  startTimer(45, 'bq-timer-num', 'bq-timer-fill');
+  showScreen('banker-question-screen');
+}
+
+function declineBankerOffer() {
+  const ti = state.currentTeamIdx;
+  showToast(`🛡️ ${state.teams[ti]} plays it safe — keeping ${state.scores[ti]} pts`);
+  advanceTurn();
+  saveState();
+  showBoard();
+}
+
+/* ══════════════════════════════════════════
+   BANKER ANSWER
+══════════════════════════════════════════ */
+function showBankerAnswer() {
+  clearTimer();
+  const bq = BANKER_QUESTIONS[state.bankerCurrentQIdx];
+  const doubled = state.bankerPreScore * 2;
+
+  document.getElementById('ba-current-pts').textContent = state.bankerPreScore + ' pts';
+  document.getElementById('ba-doubled-pts').textContent = doubled + ' pts';
+  document.getElementById('ba-doubled-label').textContent = doubled + ' pts';
+  document.getElementById('ba-text').textContent = '✔  ' + bq.answer;
+  showScreen('banker-answer-screen');
+}
+
+function bankerVerdict(result) {
+  const ti = state.currentTeamIdx;
+  if (result === 'correct') {
+    const doubled = state.bankerPreScore * 2;
+    state.scores[ti] = doubled;
+    showToast(`🎉 DOUBLED! ${state.teams[ti]} now has ${doubled} pts!`);
+  } else {
+    state.scores[ti] = 0;
+    showToast(`💀 WRONG! ${state.teams[ti]} loses ALL their points!`);
+  }
+  // Streak resets after any banker round
+  state.teamStreaks[ti] = 0;
+  advanceTurn();
+  saveState();
+  showBoard();
+}
+
+/* ══════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════ */
 function goBack() {
   clearTimer();
   showBoard();
 }
 
-
+/* ══════════════════════════════════════════
+   SCORE MODAL
+══════════════════════════════════════════ */
 function openScoreModal() {
-  const editor = document.getElementById('team-editor');
-  editor.innerHTML = '';
+  const grid = document.getElementById('score-adj-grid');
+  grid.innerHTML = '';
   state.teams.forEach((name, i) => {
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:center;gap:10px;';
-    row.innerHTML = `
-      <input type="text" value="${name}" style="flex:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,215,0,0.3);color:#fff;padding:8px 12px;border-radius:6px;font-family:Arial,sans-serif;font-size:0.9rem;" oninput="state.teams[${i}]=this.value;saveState();renderScores();" />
-      <div class="score-edit-area">
-        <button class="score-btn" onclick="adjustScore(${i},-1)">−</button>
-        <input type="number" id="score-input-${i}" value="${state.scores[i]}" style="width:55px;text-align:center;background:rgba(255,255,255,0.1);border:1px solid rgba(255,215,0,0.4);color:#FFD700;font-size:1rem;padding:4px;border-radius:4px;" oninput="state.scores[${i}]=parseInt(this.value)||0;saveState();renderScores();" />
-        <button class="score-btn" onclick="adjustScore(${i},1)">+</button>
-      </div>
-    `;
-    editor.appendChild(row);
+    row.className = 'score-adj-row';
+
+    const dot = document.createElement('div');
+    dot.className = 'team-dot-adj';
+    dot.style.background = TEAM_COLORS[i % TEAM_COLORS.length];
+
+    const nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.value = name;
+    nameInp.oninput = () => { state.teams[i] = nameInp.value; saveState(); renderScoreStrip(); updateActiveBanner(); };
+
+    const ctrl = document.createElement('div');
+    ctrl.className = 'score-ctrl';
+    const minusBtn = document.createElement('button');
+    minusBtn.className = 'score-btn';
+    minusBtn.textContent = '−';
+    const scoreInp = document.createElement('input');
+    scoreInp.type = 'number';
+    scoreInp.value = state.scores[i];
+    scoreInp.min = 0;
+    scoreInp.oninput = () => { state.scores[i] = parseInt(scoreInp.value) || 0; saveState(); renderScoreStrip(); };
+    minusBtn.onclick = () => { state.scores[i] = Math.max(0, state.scores[i] - 1); scoreInp.value = state.scores[i]; saveState(); renderScoreStrip(); };
+    const plusBtn = document.createElement('button');
+    plusBtn.className = 'score-btn';
+    plusBtn.textContent = '+';
+    plusBtn.onclick = () => { state.scores[i]++; scoreInp.value = state.scores[i]; saveState(); renderScoreStrip(); };
+    ctrl.appendChild(minusBtn);
+    ctrl.appendChild(scoreInp);
+    ctrl.appendChild(plusBtn);
+    row.appendChild(dot);
+    row.appendChild(nameInp);
+    row.appendChild(ctrl);
+    grid.appendChild(row);
   });
   document.getElementById('score-modal').classList.add('open');
 }
 
-function adjustScore(teamIdx, delta) {
-  state.scores[teamIdx] = Math.max(0, state.scores[teamIdx] + delta);
-  document.getElementById(`score-input-${teamIdx}`).value = state.scores[teamIdx];
-  saveState();
-  renderScores();
-}
-
-function openResetModal() {
-  document.getElementById('reset-modal').classList.add('open');
-}
-
-function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
-}
+function openResetModal() { document.getElementById('reset-modal').classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
 function resetGame() {
   state.caseResults = {};
-  state.scores = state.scores.map(() => 0);
+  state.scores = state.teams.map(() => 0);
+  state.teamCaseCount = state.teams.map(() => 0);
+  state.teamStreaks = state.teams.map(() => 0);
+  state.bankerUsed = state.teams.map(() => false);
+  state.usedBankerQIdxs = [];
+  state.currentTeamIdx = 0;
   state.currentCase = null;
+  state.bankerPreScore = 0;
+  state.bankerCurrentQIdx = null;
+  state._postStreakBanker = null;
   saveState();
   closeModal('reset-modal');
   renderBoard();
-  renderScores();
+  renderScoreStrip();
+  renderHeaderStreakPips();
+  updateActiveBanner();
   showToast('Game reset!');
 }
 
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 3000);
+  setTimeout(() => t.classList.remove('show'), 3200);
 }
 
-// INIT
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
 loadState();
-renderBoard();
-renderScores();
+// Patch missing fields from older saves
+if (!Array.isArray(state.teamCaseCount) || state.teamCaseCount.length !== state.teams.length)
+  state.teamCaseCount = state.teams.map(() => 0);
+if (!Array.isArray(state.teamStreaks) || state.teamStreaks.length !== state.teams.length)
+  state.teamStreaks = state.teams.map(() => 0);
+if (!Array.isArray(state.bankerUsed) || state.bankerUsed.length !== state.teams.length)
+  state.bankerUsed = state.teams.map(() => false);
+if (!Array.isArray(state.usedBankerQIdxs)) state.usedBankerQIdxs = [];
+
+setupTeamCount = state.teams ? state.teams.length : 3;
+renderSetupInputs();
 </script>
 </body>
 </html>
